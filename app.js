@@ -9,7 +9,7 @@ const TRACOS = {
   mic: '<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/>', para: '<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/>',
   foto: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/>', mais: '<path d="M12 5v14M5 12h14"/>', menos: '<path d="M5 12h14"/>', desfaz: '<path d="M9 5L4 10l5 5"/><path d="M4 10h10a6 6 0 0 1 0 12h-3"/>',
   dia: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M8.5 15.5l2.5 2 4.5-4"/>', lista: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
-  gente: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>', envia: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>', toca: '<path d="M7 4l13 8-13 8z"/>', lixo: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'
+  gente: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>', envia: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>', toca: '<path d="M7 4l13 8-13 8z"/>', busca: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>', carro: '<path d="M3 4h3l2.500 11h10L21 7H7"/><circle cx="9.500" cy="19.500" r="1.300"/><circle cx="17.500" cy="19.500" r="1.300"/>', agenda: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17.500h.01M12 17.500h.01"/>', pontos: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>', lixo: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'
 };
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${TRACOS[n]}</svg>`;
 const fig = n => `<svg class="fig" viewBox="0 0 32 32" aria-hidden="true">${FIGURAS[n] || FIGURAS.estrela}</svg>`;
@@ -180,23 +180,25 @@ const largaGravacao = () => { if (gravador) { gravador.descarta = true; gravador
 
 /* ==================== PRESTADOR ==================== */
 let eu, dia, naTarefa = false;
+const longo = t => /d$/.test(t.tempo || '');
 const MOTIVOS = [['chuva', 'Choveu'], ['relogio', 'Não deu tempo'], ['chave', 'Quebrou'], ['caixa', 'Faltou material'], ['duvida', 'Não entendi'], ['fala', 'Outro motivo']];
 const CENA = '<svg class="cena" viewBox="0 0 400 170" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="300" cy="104" r="34" fill="#ffc93c"/><path d="M0 128Q80 88 170 118T400 104V170H0z" fill="#8cc084"/><path d="M0 146Q110 112 220 138T400 130V170H0z" fill="#4f9a5b"/><path d="M-10 160Q150 134 410 156V172H-10z" fill="#1f5c3a"/><g transform="translate(150 88)"><path d="M0 40V14L19 0l19 14v26z" fill="#b8372a"/><path d="M-4 16L19-3l23 19-3 4L19 3.500-1 20z" fill="#5b1d16"/><path d="M12 40V22h14v18z" fill="#fff"/><path d="M12 22l14 18M26 22L12 40" stroke="#b8372a" stroke-width="2"/></g></svg>';
 
 function telaDia() {
   naTarefa = false; cala(); largaGravacao();
   const l = dia.tarefas, resp = l.filter(t => t.status !== 'falta').length, h = new Date().getHours(), oi = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
-  const bloco = (nome, f, ts) => ts.length ? `<h2 class="turno"><span>${fig(f)}</span>${nome}</h2><div class="grade">${ts.map(t => `<button class="cartao ${t.status}" data-t="${esc(t.id)}" aria-label="${esc(t.nome)}${t.status === 'feito' ? ', feito' : t.status === 'nao' ? ', não deu' : ''}">${t.status === 'falta' ? '' : `<span class="marca">${ic(t.status === 'feito' ? 'sim' : 'nao')}</span>`}${img(t)}<span>${esc(t.nome)}</span></button>`).join('')}</div>` : '';
+  const bloco = (nome, f, ts) => ts.length ? `<h2 class="turno"><span>${fig(f)}</span>${nome}</h2><div class="grade">${ts.map(t => `<button class="cartao ${t.status}" data-t="${esc(t.id)}" aria-label="${esc(t.nome)}${{ feito: ', feito', nao: ', não deu', continua: ', continua' }[t.status] || ''}">${t.status === 'falta' ? '' : `<span class="marca">${ic({ feito: 'sim', continua: 'vai' }[t.status] || 'nao')}</span>`}${img(t)}<span>${esc(t.nome)}${t.diasN > 1 ? `<small style="display:block;font-weight:400">dia ${t.diaN} de ${t.diasN}</small>` : ''}</span></button>`).join('')}</div>` : '';
   app.innerHTML = `<header class="topo">${CENA}<div><div><h1>${oi}, ${esc(dia.eu.nome)}</h1><p>${nomeDia(dia.hoje)}, dia ${Number(dia.hoje.slice(8))}</p></div><button class="redondo" id="ouve" aria-label="Ouvir">${ic('som')}</button></div></header>` +
     (dia.folga || !l.length ? `<div class="vazio"><div class="img">${fig('sol')}</div>${dia.folga ? 'Hoje é sua folga. Bom descanso!' : 'Hoje não tem tarefa.'}</div>` :
       `<div class="passo"><span>${resp} de ${l.length}</span><span class="pontos">${l.map(t => `<i class="${t.status}"></i>`).join('')}</span></div>` +
       (resp === l.length ? `<div class="vazio" style="padding-bottom:0"><div class="img">${fig('festa')}</div>Acabou por hoje. Obrigado!</div>` : '') +
       bloco('De manhã', 'sol', l.filter(t => t.turno === 'manha')) + bloco('Durante o dia', 'relogio', l.filter(t => t.turno !== 'manha'))) +
-    `<button class="recado" id="recado">${ic('mic')} Falar com ${esc(dia.administradora)}</button><p class="nuvem" id="nuvem"></p>`;
+    `<button class="recado" id="recado">${ic('mic')} Falar com ${esc(dia.administradora)}</button><button class="recado" id="falta" style="margin-top:0;background:#e8efe5">${ic('carro')} Falta comprar</button><p class="nuvem" id="nuvem"></p>`;
   const falta = l.length - resp;
   $('#ouve').onclick = () => fala(`${oi}, ${dia.eu.nome}. Hoje é ${nomeDia(dia.hoje)}. ` + (dia.folga ? 'Hoje é sua folga.' : !l.length ? 'Hoje não tem tarefa.' : falta ? `${falta === 1 ? 'Falta uma tarefa' : `Faltam ${falta} tarefas`}: ${l.filter(t => t.status === 'falta').map(t => t.nome).join('. ')}. Toque na figura para começar.` : 'Você já acabou tudo. Obrigado!'));
   $$('.cartao').forEach(b => b.onclick = () => telaTarefa(b.dataset.t));
-  $('#recado').onclick = telaRecado;
+  $('#recado').onclick = () => telaRecado();
+  $('#falta').onclick = () => telaRecado('compra');
   carregaFotos(); nuvem();
 }
 
@@ -206,15 +208,20 @@ const grande = t => `<div class="grande">${t.foto ? `<img data-arq="${esc(t.foto
 
 function telaTarefa(id) {
   const t = dia.tarefas.find(x => x.id === id), ps = String(t.passos || '').split('\n').filter(Boolean), respondida = t.status !== 'falta';
-  tela(`${barra()}${grande(t)}<h2>${esc(t.nome)}</h2>${t.detalhe ? `<p class="det">${esc(t.detalhe)}</p>` : ''}${ps.length ? `<ol class="passos">${ps.map((p, i) => `<li><button data-p="${i}"><b>${i + 1}</b><span>${esc(p)}</span></button></li>`).join('')}</ol>` : ''}` +
-    (respondida ? `<div class="fim"><div class="botao larga ${t.status === 'feito' ? 'verde' : 'verm'}">${ic(t.status === 'feito' ? 'sim' : 'nao')} ${t.status === 'feito' ? 'Já está feito' : 'Não deu'}</div><button class="botao larga claro" id="desfaz">${ic('desfaz')} Marquei errado</button></div>` :
-      `<div class="dois"><button class="botao verde" id="sim">${ic('sim')}Feito</button><button class="botao verm" id="nao">${ic('nao')}Não deu</button></div>`));
+  tela(`${barra()}${grande(t)}<h2>${esc(t.nome)}</h2>${t.diasN > 1 ? `<p class="det"><b>Dia ${t.diaN} de ${t.diasN}</b></p>` : ''}${t.detalhe ? `<p class="det">${esc(t.detalhe)}</p>` : ''}${ps.length ? `<ol class="passos">${ps.map((p, i) => `<li><button data-p="${i}"><b>${i + 1}</b><span>${esc(p)}</span></button></li>`).join('')}</ol>` : ''}` +
+    (respondida ? `<div class="fim"><div class="botao larga ${{ feito: 'verde', continua: 'azul' }[t.status] || 'verm'}">${ic({ feito: 'sim', continua: 'vai' }[t.status] || 'nao')} ${{ feito: 'Já está feito', continua: 'Continua' }[t.status] || 'Não deu'}</div><button class="botao larga claro" id="desfaz">${ic('desfaz')} Marquei errado</button></div>` :
+      `<div class="dois">${longo(t) ? `<button class="botao larga azul" id="cont" style="grid-column:1/-1">${ic('vai')} Continua outro dia</button>` : ''}<button class="botao verde" id="sim">${ic('sim')}${longo(t) ? 'Terminei' : 'Feito'}</button><button class="botao verm" id="nao">${ic('nao')}Não deu</button></div>`));
   $('#ouve').onclick = () => falaTarefa(t);
   $$('[data-p]').forEach(b => b.onclick = () => fala(ps[b.dataset.p]));
   if (respondida) { $('#desfaz').onclick = () => { guarda(t, { status: 'falta', motivo: '', numero: '' }); mandar('desfazer', { data: dia.hoje, tarefa: t.id }); telaTarefa(id); }; return; }
   falaTarefa(t);
   $('#sim').onclick = () => t.pedeNumero ? telaNumero(t) : t.pedeFoto ? telaPedeFoto(t, {}) : feito(t, {});
   $('#nao').onclick = () => telaMotivo(t);
+  if ($('#cont')) $('#cont').onclick = () => {
+    guarda(t, { status: 'continua' });
+    mandar('marcar', { data: dia.hoje, tarefa: t.id, status: 'continua', hora: agora() });
+    telaPronto(t, 'continua');
+  };
 }
 function guarda(t, x) { Object.assign(t, x); kv('dia', dia).catch(() => {}); }
 const agora = () => dois(new Date().getHours()) + ':' + dois(new Date().getMinutes());
@@ -253,21 +260,22 @@ function mostraAnexo(tipo, dado, envio) {
   $('#apagaA').onclick = async () => { cala(); $('#anexo').innerHTML = ''; apagaEnvio(await envio, tipo); fala('Apagado'); dizer(tipo === 'foto' ? 'Foto apagada' : 'Áudio apagado'); };
 }
 function telaPronto(t, status, foto, motivo) {
-  const ok = status === 'feito', prox = dia.tarefas.find(x => x.status === 'falta');
+  const cont = status === 'continua', ok = status === 'feito' || cont, prox = dia.tarefas.find(x => x.status === 'falta');
   const extra = x => mandar('marcar', { data: dia.hoje, tarefa: t.id, status, hora: agora(), ...x });
-  tela(`${barra(0)}<div class="ok ${ok ? '' : 'x'}">${ic(ok ? 'sim' : 'nao')}</div><h2>${ok ? 'Muito bem!' : esc(motivo)}</h2><p class="det">${ok ? 'Quer mandar foto ou áudio?' : 'Grave um áudio explicando.'}</p><div id="anexo">${foto ? `<img class="mini" src="${foto}" alt="Foto enviada">` : ''}</div>
+  tela(`${barra(0)}<div class="ok ${ok ? '' : 'x'}"${cont ? ' style="background:var(--azul)"' : ''}>${ic(cont ? 'vai' : ok ? 'sim' : 'nao')}</div><h2>${cont ? 'Combinado, continua outro dia' : ok ? 'Muito bem!' : esc(motivo)}</h2><p class="det">${ok ? 'Quer mandar foto ou áudio?' : 'Grave um áudio explicando.'}</p><div id="anexo">${foto ? `<img class="mini" src="${foto}" alt="Foto enviada">` : ''}</div>
     <div class="dois" style="position:static;margin:0"><button class="botao azul" id="foto">${ic('foto')} Foto</button><button class="botao azul" id="mic"></button></div>
     <div class="fim"><button class="botao larga verde" id="vai">${prox ? `${ic('vai')} Próxima tarefa` : `${ic('sim')} Terminar`}</button></div>`);
-  fala(ok ? 'Muito bem!' : motivo + '. Se quiser, grave um áudio explicando.');
+  fala(cont ? 'Combinado. Continua outro dia.' : ok ? 'Muito bem!' : motivo + '. Se quiser, grave um áudio explicando.');
   $('#foto').onclick = async () => { const f = await escolheFoto(true); if (!f) return; mostraAnexo('foto', f, extra({ foto: f })); dizer('Foto enviada'); };
   botaoGravar($('#mic'), 'Áudio', d => { mostraAnexo('audio', d, extra({ audio: d })); dizer('Áudio enviado'); });
   $('#vai').onclick = () => prox ? telaTarefa(prox.id) : telaDia();
 }
-function telaRecado() {
-  tela(`${barra()}<div class="grande">${fig('fala')}</div><h2>Falar com ${esc(dia.administradora)}</h2><p class="det">Algum problema? Bicho doente? Acabou a ração?</p><div id="anexo"></div><div class="dois"><button class="botao azul" id="foto">${ic('foto')} Foto</button><button class="botao azul" id="mic"></button></div>`);
-  $('#ouve').onclick = () => fala(`Para falar com ${dia.administradora}, toque no microfone, fale, e toque de novo para parar.`); $('#ouve').click();
-  $('#foto').onclick = async () => { const f = await escolheFoto(true); if (f) { mostraAnexo('foto', f, mandar('avisar', { foto: f })); dizer('Foto enviada'); } };
-  botaoGravar($('#mic'), 'Áudio', d => { mostraAnexo('audio', d, mandar('avisar', { audio: d })); dizer('Recado enviado'); });
+function telaRecado(tipo = '') {
+  const c = tipo === 'compra';
+  tela(`${barra()}<div class="grande">${fig(c ? 'carrinho' : 'fala')}</div><h2>${c ? 'Falta comprar' : 'Falar com ' + esc(dia.administradora)}</h2><p class="det">${c ? 'O que acabou? Fale ou tire uma foto.' : 'Algum problema? Bicho doente?'}</p><div id="anexo"></div><div class="dois"><button class="botao azul" id="foto">${ic('foto')} Foto</button><button class="botao azul" id="mic"></button></div>`);
+  $('#ouve').onclick = () => fala(c ? 'O que acabou? Toque no microfone, fale, e toque de novo para parar. Ou tire uma foto.' : `Para falar com ${dia.administradora}, toque no microfone, fale, e toque de novo para parar.`); $('#ouve').click();
+  $('#foto').onclick = async () => { const f = await escolheFoto(true); if (f) { mostraAnexo('foto', f, mandar('avisar', { foto: f, tipo })); dizer('Foto enviada'); } };
+  botaoGravar($('#mic'), 'Áudio', d => { mostraAnexo('audio', d, mandar('avisar', { audio: d, tipo })); dizer('Recado enviado'); });
 }
 async function buscaDia() {
   const r = await servidor('abrir');
@@ -279,13 +287,65 @@ const hojeAqui = () => { const d = new Date(); return `${d.getFullYear()}-${dois
 
 /* ==================== ADMINISTRADORA ==================== */
 let p, aba = 'dia', data, filtro = 'rotina', quem = '', pedido = 0;
-const EST = { feito: 'Feita', nao: 'Não feita', falta: 'Falta', sem: 'Sem resposta', folga: 'Folga' };
+const EST = { feito: 'Feita', nao: 'Não feita', falta: 'Falta', sem: 'Sem resposta', folga: 'Folga', continua: 'Continua' };
 const pessoa = id => p.equipe.find(x => x.id === id), prest = () => p.equipe.filter(x => x.papel !== 'adm');
 /* prestadores primeiro, depois as administradoras */
 const todos = () => [...prest(), ...p.equipe.filter(x => x.papel === 'adm')], rotulo = x => x.nome + (x.id === eu.id ? ' (eu)' : x.papel === 'adm' ? ' (administradora)' : '');
 const opPessoas = (sel, vazio) => (vazio ? `<option value="">${vazio}</option>` : '') + todos().map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(rotulo(x))}</option>`).join('');
-const quando = t => t.repete === 'semana' ? (t.dias === '1,2,3,4,5,6' ? 'Segunda a sábado' : t.dias === '0,1,2,3,4,5,6' ? 'Todo dia' : t.dias.split(',').map(d => CURTO[d]).join(', ')) :
-  t.repete === 'cada' ? `A cada ${t.cada} dias` : t.repete === 'mes' ? `Dia ${t.diaMes}` + (t.meses ? ' de ' + t.meses.split(',').map(m => MESES[m - 1]).join(' e ') : ' de cada mês') : t.repete === 'uma' ? `Só em ${br(t.data)}` : 'Guardada, sem dia marcado';
+
+/* ---------- datas: a mesma conta do servidor (venceEm_) ---------- */
+const dow = d => utc(d).getUTCDay(), tem = (l, x) => String(l).split(',').includes(String(x));
+const passaSegunda = t => ['cada', 'quinzena', 'mes', 'ano'].includes(t.repete) && !(t.repete === 'mes' && t.semanaMes) && (t.fds ? t.fds === 'segunda' : !(t.repete === 'cada' && Number(t.cada) < 7));
+function certo(t, d) {
+  if (t.repete === 'semana') return tem(t.dias, dow(d));
+  if (t.repete === 'cada' || t.repete === 'quinzena') { const dif = t.inicio ? Math.round((utc(d) - utc(t.inicio)) / 864e5) : -1; return dif >= 0 && dif % (t.repete === 'quinzena' ? 14 : Number(t.cada) || 1) === 0; }
+  if (t.repete === 'uma') return t.data === d;
+  const ult = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7), 0)).getUTCDate(), n = +d.slice(8);
+  if (t.repete === 'ano') return !!t.data && t.data.slice(5, 7) === d.slice(5, 7) && d >= t.data && n === Math.min(+t.data.slice(8), ult);
+  if (t.repete !== 'mes') return false;
+  if (!t.semanaMes) return (!t.meses || tem(t.meses, +d.slice(5, 7))) && n === Math.min(Number(t.diaMes) || 1, ult);
+  const seg = soma(d, -((dow(d) + 6) % 7));
+  if (!tem(t.dias, dow(d)) || (t.meses && !tem(t.meses, +seg.slice(5, 7)))) return false;
+  return t.semanaMes === 'U' ? soma(seg, 7).slice(0, 7) !== seg.slice(0, 7) : Math.ceil(+seg.slice(8) / 7) === Number(t.semanaMes);
+}
+function cai(t, d) {
+  const s = passaSegunda(t), w = dow(d);
+  return certo(t, d) ? !(s && (w === 0 || w === 6)) : w === 1 && s && (certo(t, soma(d, -1)) || certo(t, soma(d, -2)));
+}
+/* serviço de vários dias: qual dia do serviço cai em d (0 = não cai); igual a diaDe_ no servidor */
+const diasDe = t => +(/^(\d+)d$/.exec(t.tempo || '')?.[1] || 0);
+function minutosDia(h, w) {
+  if (!h) return w >= 1 && w <= 5 ? 480 : 0;
+  const m = x => +x.slice(0, 2) * 60 + +x.slice(3, 5);
+  return h.split(';').filter(x => x.startsWith(w + '=')).flatMap(x => x.slice(2).split(',')).reduce((s, f) => s + Math.max(0, m(f.slice(6)) - m(f)), 0);
+}
+const horarioDe = id => p.equipe.find(x => x.id === id)?.horario || '';
+const proximoDia = (d, h) => { for (let i = 1; i <= 7; i++) if (minutosDia(h, dow(soma(d, i))) >= 240) return soma(d, i); return soma(d, 1); };
+function diaDe(t, d, h = horarioDe(t.pessoa)) {
+  const n = diasDe(t);
+  if (n <= 1) return cai(t, d) ? 1 : 0;
+  for (let i = 0, ini = d; i <= n * 3 + 7; i++, ini = soma(ini, -1)) {
+    if (!cai(t, ini)) continue;
+    const l = [ini]; while (l.length < n) l.push(proximoDia(l.at(-1), h));
+    if (l.includes(d)) return l.indexOf(d) + 1;
+  }
+  return 0;
+}
+const diasSeguidos = (t, ini) => { const l = [ini]; while (l.length < diasDe(t)) l.push(proximoDia(l.at(-1), horarioDe(t.pessoa))); return l; };
+const hm = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? dois(m % 60) : ''}`;
+const tempoTxt = t => diasDe(t) ? (diasDe(t) === 1 ? '1 dia' : diasDe(t) + ' dias') : hm(+t.tempo || 30);
+window.caiParaTeste = cai; window.diaDeTeste = diaDe;
+function proximas(t, n) { const l = []; if (t.repete === 'guardada') return l; for (let i = 0, d = p.hoje; i < 800 && l.length < n; i++, d = soma(d, 1)) if (cai(t, d)) l.push(d); return l; }
+const comDia = d => `${CURTO[dow(d)].toLowerCase()} ${br(d)}${d.slice(0, 4) === p.hoje.slice(0, 4) ? '' : '/' + d.slice(2, 4)}`;
+const junta = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l.at(-1) : l[0] || '';
+const DE3 = ['1,4,7,10', '2,5,8,11', '3,6,9,12'], DE6 = ['1,7', '2,8', '3,9', '4,10', '5,11', '6,12'];
+const emMeses = m => !m ? 'Todo mês' : DE3.includes(m) ? 'De 3 em 3 meses (' + junta(m.split(',').map(x => MESES[x - 1])) + ')' : DE6.includes(m) ? 'De 6 em 6 meses (' + junta(m.split(',').map(x => MESES[x - 1])) + ')' : 'Em ' + junta(m.split(',').map(x => MESES[x - 1]));
+const quando = t => ({
+  semana: () => t.dias === '1,2,3,4,5,6' ? 'Segunda a sábado' : t.dias === '0,1,2,3,4,5,6' ? 'Todo dia' : 'Toda ' + junta(t.dias.split(',').map(d => CURTO[d].toLowerCase())),
+  cada: () => `A cada ${t.cada} dias`, quinzena: () => 'A cada 15 dias, ' + CURTO[dow(t.inicio)].toLowerCase(),
+  mes: () => `${emMeses(t.meses)}, ` + (t.semanaMes ? `${t.semanaMes === 'U' ? 'última' : t.semanaMes + 'ª'} semana, ${junta(t.dias.split(',').map(d => CURTO[d].toLowerCase()))}` : 'dia ' + t.diaMes),
+  ano: () => 'Todo ano, em ' + br(t.data), uma: () => 'Só em ' + br(t.data)
+}[t.repete] || (() => 'Guardada, sem dia marcado'))();
 
 async function painel(d = data) {
   const n = ++pedido, r = await servidor('painel', { data: d });
@@ -301,10 +361,10 @@ const seguro = f => f().catch(e => dizer(e.message, 5000));
 
 function desenha() {
   largaGravacao();
-  app.innerHTML = `<div class="adm">${{ dia: vDia, tarefas: vTarefas, equipe: vEquipe, resumo: vResumo }[aba]()}</div>
-    <nav class="menu"><div>${[['dia', 'dia', 'Dia'], ['tarefas', 'lista', 'Tarefas'], ['equipe', 'gente', 'Equipe'], ['resumo', 'envia', 'Resumo']].map(([k, i, n]) => `<button data-aba="${k}" ${aba === k ? 'aria-current="page"' : ''}>${ic(i)}${n}</button>`).join('')}</div></nav>`;
+  app.innerHTML = `<div class="adm">${{ dia: vDia, agenda: vAgenda, tarefas: vTarefas, compras: vCompras, equipe: vEquipe, resumo: vResumo }[aba]()}</div>
+    <nav class="menu"><div>${[['dia', 'dia', 'Dia'], ['agenda', 'agenda', 'Agenda'], ['tarefas', 'lista', 'Tarefas'], ['compras', 'carro', 'Compras'], ['resumo', 'pontos', 'Mais']].map(([k, i, n]) => `<button data-aba="${k}" ${aba === k || (k === 'resumo' && aba === 'equipe') ? 'aria-current="page"' : ''}>${ic(i)}${n}${k === 'compras' && nCompras() ? `<i class="bola">${nCompras()}</i>` : ''}${k === 'agenda' && p.rever?.length ? `<i class="bola">${p.rever.length}</i>` : ''}</button>`).join('')}</div></nav>`;
   $$('[data-aba]').forEach(b => b.onclick = () => { aba = b.dataset.aba; desenha(); scrollTo(0, 0); });
-  ({ dia: lDia, tarefas: lTarefas, equipe: lEquipe, resumo: lResumo })[aba]();
+  ({ dia: lDia, agenda: lAgenda, tarefas: lTarefas, compras: lCompras, equipe: lEquipe, resumo: lResumo })[aba]();
   $$('[data-som]').forEach(b => b.onclick = () => seguro(() => toca(b.dataset.som)));
   $$('[data-del]').forEach(b => b.onclick = () => {
     const f = b.dataset.tipo === 'foto';
@@ -314,6 +374,7 @@ function desenha() {
   $$('[data-ver]').forEach(b => b.onclick = () => abreCaixa(`<h2>Foto</h2><img data-arq="${esc(b.dataset.ver)}" alt="Foto enviada" style="width:100%;border-radius:14px;margin-top:10px"><div class="acoes"><button class="bt cheio" data-fecha>Fechar</button></div>`));
   carregaFotos();
 }
+const chipsMais = () => `<div class="aba"><button data-aba="resumo" aria-pressed="${aba === 'resumo'}">Resumo do dia</button><button data-aba="equipe" aria-pressed="${aba === 'equipe'}">Equipe</button></div>`;
 const cabDia = titulo => `<header class="cab"><h1>${titulo}</h1><div class="dia"><button id="ant" aria-label="Dia anterior">${ic('esq')}</button><strong>${data === p.hoje ? 'Hoje, ' : ''}${nomeDia(data)}, ${br(data)}</strong><button id="seg" aria-label="Próximo dia">${ic('dir')}</button></div></header>`;
 const ligaDia = () => { $('#ant').onclick = () => seguro(() => painel(soma(data, -1))); $('#seg').onclick = () => seguro(() => painel(soma(data, 1))); };
 
@@ -322,18 +383,24 @@ let abertos = {};
 try { abertos = JSON.parse(localStorage.abertos || '{}'); } catch { /* sem armazenamento */ }
 const aberto = x => abertos[x.id] ?? (!x.id || x.id === eu.id);
 
+const anexo = (id, tipo) => `<button class="bt" data-${tipo === 'foto' ? 'ver' : 'som'}="${esc(id)}">${tipo === 'foto' ? ic('foto') + ' Ver foto' : ic('toca') + ' Ouvir'}</button><button class="bt perigo" data-del="${esc(id)}" data-tipo="${tipo}" aria-label="Apagar ${tipo === 'foto' ? 'foto' : 'áudio'}">${ic('lixo')}</button>`;
+/* "Eu compro": evita que as duas administradoras comprem a mesma coisa */
+const quemCompra = c => pessoa(c.quem) ? `<small style="color:var(--mato);font-weight:600">${c.quem === eu.id ? 'Você vai comprar' : esc(nomeDe(c.quem)) + ' vai comprar'}</small>` : '';
+const btCompra = c => !pessoa(c.quem) ? `<button class="bt" data-eu="${esc(c.id)}">Eu compro</button>` : c.quem === eu.id ? `<button class="bt" data-naoeu="${esc(c.id)}">Desistir</button>` : '';
+const avisoLi = (a, botao, titulo) => `<li><div class="item"><div class="img">${fig(a.tipo === 'compra' ? 'carrinho' : 'fala')}</div><div><strong>${esc(titulo)}</strong><small>${br(a.data)} às ${esc(a.hora)}</small>${a.tipo === 'compra' ? quemCompra(a) : ''}</div>${a.visto === 'sim' ? '' : `<button class="bt" data-visto="${esc(a.id)}">${botao}</button>`}</div><div class="anexos">${a.audio ? anexo(a.audio, 'audio') : ''}${a.foto ? anexo(a.foto, 'foto') : ''}${a.tipo === 'compra' && a.visto !== 'sim' ? btCompra(a) : ''}</div></li>`;
+const ligaVisto = () => $$('[data-visto]').forEach(b => b.onclick = () => faz('avisoVisto', { id: b.dataset.visto }));
 function vDia() {
+  const recados = p.avisos.filter(a => a.tipo !== 'compra');
   const c = s => p.lista.filter(t => s.includes(t.status)).length;
   const eus = p.equipe.filter(x => x.id === eu.id), outros = todos().filter(x => x.id !== eu.id);
   const grupos = [...eus, ...outros, { id: '', nome: 'Sem pessoa definida' }].map(x => ({ x, l: p.lista.filter(t => x.id ? t.pessoa === x.id : !pessoa(t.pessoa)) })).filter(g => g.l.length || (g.x.id && g.x.papel !== 'adm'));
-  const anexo = (id, tipo) => `<button class="bt" data-${tipo === 'foto' ? 'ver' : 'som'}="${esc(id)}">${tipo === 'foto' ? ic('foto') + ' Ver foto' : ic('toca') + ' Ouvir'}</button><button class="bt perigo" data-del="${esc(id)}" data-tipo="${tipo}" aria-label="Apagar ${tipo === 'foto' ? 'foto' : 'áudio'}">${ic('lixo')}</button>`;
-  const linha = t => `<li><div class="lin" style="flex-wrap:nowrap"><button class="item" data-t="${esc(t.id)}">${img(t)}<div><strong>${esc(t.nome)}</strong><small>${[t.motivo && (t.status === 'nao' ? 'Motivo: ' : '') + t.motivo, t.numero !== '' && t.numero + ' ' + t.unidade, t.hora && 'às ' + t.hora].filter(Boolean).map(esc).join(' · ') || (t.turno === 'manha' ? 'De manhã' : 'Durante o dia')}</small></div>${t.pessoa === eu.id && t.status === 'falta' && data <= p.hoje ? '' : `<span class="est ${t.status}">${EST[t.status]}</span>`}</button>${t.pessoa === eu.id && t.status === 'falta' && data <= p.hoje ? `<button class="bt p" data-fiz="${esc(t.id)}">${ic('sim')} Feito</button>` : ''}</div>
+  const linha = t => `<li><div class="lin" style="flex-wrap:nowrap"><button class="item" data-t="${esc(t.id)}">${img(t)}<div><strong>${esc(t.nome)}</strong><small>${[t.diasN > 1 && `Dia ${t.diaN} de ${t.diasN}`, t.motivo && (t.status === 'nao' ? 'Motivo: ' : '') + t.motivo, t.numero !== '' && t.numero + ' ' + t.unidade, t.hora && 'às ' + t.hora].filter(Boolean).map(esc).join(' · ') || (t.turno === 'manha' ? 'De manhã' : 'Durante o dia')}${t.status === 'falta' && t.tempo ? ' · ' + tempoTxt(t) : ''}</small></div>${t.pessoa === eu.id && t.status === 'falta' && data <= p.hoje ? '' : `<span class="est ${t.status}">${EST[t.status]}</span>`}</button>${t.pessoa === eu.id && t.status === 'falta' && data <= p.hoje ? `<button class="bt p" data-fiz="${esc(t.id)}">${ic('sim')} Feito</button>` : ''}</div>
     ${t.fotos.length || t.audios.length ? `<div class="anexos">${t.audios.map(a => anexo(a, 'audio')).join('')}${t.fotos.map(a => anexo(a, 'foto')).join('')}</div>` : ''}</li>`;
-  const ordem = { nao: 0, sem: 1, falta: 2, folga: 2, feito: 3 };
-  return cabDia(esc(p.config.fazenda)) + `<div class="nums"><div class="s"><b>${c(['feito'])}</b>feitas</div><div class="n"><b>${c(['nao'])}</b>não feitas</div><div><b>${c(['falta', 'sem', 'folga'])}</b>${data < p.hoje ? 'sem resposta' : 'faltam'}</div></div>` +
-    (p.avisos.length ? `<section class="sec"><h2>Recados</h2><ul class="lista">${p.avisos.map(a => `<li><div class="item"><div class="img">${fig('fala')}</div><div><strong>${esc(a.pessoaNome)}</strong><small>${br(a.data)} às ${esc(a.hora)}</small></div>${a.visto === 'sim' ? '' : `<button class="bt" data-visto="${esc(a.id)}">Resolvido</button>`}</div><div class="anexos">${a.audio ? anexo(a.audio, 'audio') : ''}${a.foto ? anexo(a.foto, 'foto') : ''}</div></li>`).join('')}</ul></section>` : '') +
+  const ordem = { nao: 0, sem: 1, falta: 2, folga: 2, continua: 3, feito: 3 };
+  return cabDia(esc(p.config.fazenda)) + `<div class="nums"><div class="s"><b>${c(['feito', 'continua'])}</b>feitas</div><div class="n"><b>${c(['nao'])}</b>não feitas</div><div><b>${c(['falta', 'sem', 'folga'])}</b>${data < p.hoje ? 'sem resposta' : 'faltam'}</div></div>` +
+    (recados.length ? `<section class="sec"><h2>Recados</h2><ul class="lista">${recados.map(a => avisoLi(a, 'Resolvido', a.pessoaNome)).join('')}</ul></section>` : '') +
     grupos.map(({ x, l }) => {
-      const n = e => l.filter(t => e.includes(t.status)).length, f = n(['feito']), nao = n(['nao']), sem = n(['sem']), som = l.some(t => t.audios.length), ab = aberto(x);
+      const n = e => l.filter(t => e.includes(t.status)).length, f = n(['feito', 'continua']), nao = n(['nao']), sem = n(['sem']), som = l.some(t => t.audios.length), ab = aberto(x);
       return `<section class="sec" style="padding-top:12px"><div style="border:2px solid var(--linha);border-radius:18px;padding:4px 14px 12px"><button data-abre="${esc(x.id)}" aria-expanded="${ab}" style="width:100%;text-align:left;padding:10px 0 0;min-height:64px"><span style="display:flex;align-items:center;gap:12px">${x.figura ? `<span style="width:40px;height:40px;flex:none">${fig(x.figura)}</span>` : ''}<span style="flex:1"><b style="display:block;font-size:20px;line-height:1.2">${x.id === eu.id ? 'Minhas tarefas' : esc(x.nome)}</b><small>${l.length ? `${f} de ${l.length} feitas` : 'Nenhuma tarefa neste dia'}</small></span>${som ? `<span class="est" aria-label="Tem áudio">${ic('mic').replace('class="ic"', 'class="ic" style="width:20px;height:20px;display:block"')}</span>` : ''}${nao ? `<span class="est nao">${nao} não deu</span>` : ''}${sem ? `<span class="est sem">${sem} sem resposta</span>` : ''}${p.folgas.includes(x.id) ? '<span class="est">Folga</span>' : ''}<span data-seta style="flex:none;display:flex;transform:rotate(${ab ? -90 : 90}deg)">${ic('dir')}</span></span>${l.length ? `<span class="trilho"><i style="width:${f / l.length * 100}%"></i><i style="width:${nao / l.length * 100}%"></i></span>` : ''}</button>
         <div data-dentro ${ab ? '' : 'hidden'}><ul class="lista">${[...l].sort((a, b) => ordem[a.status] - ordem[b.status]).map(linha).join('')}</ul>${x.id && data >= p.hoje ? `<button class="bt cheio" data-pes="${esc(x.id)}" style="margin-top:12px">${p.folgas.includes(x.id) ? 'Está de folga. Mudar' : 'Dar folga ou passar tarefas'}</button>` : ''}</div></div></section>`; }).join('') +
     (data >= p.hoje ? `<div class="sec"><button class="bt p cheio" id="nova">${ic('mais')} Nova tarefa para este dia</button></div>` : '');
@@ -351,7 +418,7 @@ function lDia() {
     if (t.pedeNumero) return acoesTarefa(t);
     b.disabled = true; faz('marcar', { data, tarefa: t.id, status: 'feito', pessoa: t.pessoa }, 'Marcada como feita').then(ok => { if (!ok) b.disabled = false; });
   });
-  $$('[data-visto]').forEach(b => b.onclick = () => faz('avisoVisto', { id: b.dataset.visto }));
+  ligaVisto();
   $$('.item[data-t]').forEach(b => b.onclick = () => acoesTarefa(p.lista.find(t => t.id === b.dataset.t)));
   $$('[data-pes]').forEach(b => b.onclick = () => {
     const x = pessoa(b.dataset.pes), f = p.folgas.includes(x.id);
@@ -367,41 +434,213 @@ function acoesTarefa(t) {
   const amanha = soma(p.hoje, 1), sug = utc(amanha).getUTCDay() === 0 ? soma(amanha, 1) : amanha;
   abreCaixa(`<h2>${esc(t.nome)}</h2><p>${esc(t.detalhe)}</p>` +
     (aberta && data >= p.hoje ? `<label class="campo"><span>Quem faz neste dia</span><select id="para">${opPessoas(t.pessoa, 'Sem pessoa definida')}</select></label><div class="acoes"><button class="bt p cheio" id="passa">Trocar só neste dia</button><button class="bt cheio" id="tira">Tirar só deste dia</button></div>` : '') +
-    (data <= p.hoje && t.status !== 'feito' && t.pessoa ? `${t.pedeNumero ? `<label class="campo"><span>Quantidade (${esc(t.unidade)})</span><input type="number" id="qt" min="0" inputmode="numeric"></label>` : ''}<div class="acoes"><button class="bt cheio" id="marca">${ic('sim')} Marcar como feita</button></div>` : '') +
+    (data <= p.hoje && t.status !== 'feito' && t.pessoa ? `${t.pedeNumero ? `<label class="campo"><span>Quantidade (${esc(t.unidade)})</span><input type="number" id="qt" min="0" inputmode="numeric"></label>` : ''}<div class="acoes"><button class="bt cheio" id="marca">${ic('sim')} ${longo(t) ? 'Terminou' : 'Marcar como feita'}</button>${longo(t) && aberta ? `<button class="bt cheio" id="cont">${ic('vai')} Continua outro dia</button>` : ''}</div>` : '') +
     (data <= p.hoje && aberta && t.pessoa ? `<label class="campo"><span>Não deu para fazer? Motivo</span><select id="mot">${MOTIVOS.map(m => `<option>${m[1]}</option>`).join('')}</select></label><div class="acoes"><button class="bt cheio" id="naod">${ic('nao')} Marcar como não feita</button></div>` : '') +
-    (data === p.hoje && ['feito', 'nao'].includes(t.status) ? `<div class="acoes"><button class="bt cheio" id="desm">${ic('desfaz')} Desmarcar</button></div>` : '') +
-    (x ? `<label class="campo"><span>Fazer também em outro dia</span><input type="date" id="outro" value="${sug}" min="${p.hoje}"></label><div class="acoes"><button class="bt cheio" id="ag">Marcar nesse dia</button><button class="bt cheio" id="ed">Mudar a tarefa</button></div>` : '') +
+    (data === p.hoje && ['feito', 'nao', 'continua'].includes(t.status) ? `<div class="acoes"><button class="bt cheio" id="desm">${ic('desfaz')} Desmarcar</button></div>` : '') +
+    (x ? `<label class="campo"><span>Outro dia</span><input type="date" id="outro" value="${sug}" min="${p.hoje}"></label><div id="cabe"></div><div class="acoes">${aberta ? '<button class="bt cheio" id="mv">Passar para esse dia</button>' : ''}<button class="bt cheio" id="ag">Fazer também nesse dia</button><button class="bt cheio" id="ed">Mudar a tarefa</button></div>` : '') +
     `<div class="acoes"><button class="bt cheio" data-fecha>Fechar</button></div>`);
   const l = (id, f) => { const e = $('#' + id); if (e) e.onclick = f; };
   l('passa', () => faz('ajustar', { data, tipo: 'passar', tarefa: t.id, pessoa: $('#para').value }, 'Pessoa trocada neste dia'));
   l('tira', () => faz('ajustar', { data, tipo: 'tirar', tarefa: t.id }, 'Tarefa tirada deste dia'));
   l('marca', () => faz('marcar', { data, tarefa: t.id, status: 'feito', pessoa: t.pessoa, numero: $('#qt')?.value }, 'Marcada como feita'));
   l('naod', () => faz('marcar', { data, tarefa: t.id, status: 'nao', pessoa: t.pessoa, motivo: $('#mot').value }, 'Marcada como não feita'));
+  l('cont', () => faz('marcar', { data, tarefa: t.id, status: 'continua', pessoa: t.pessoa }, 'Continua outro dia'));
   l('desm', () => faz('desfazer', { data, tarefa: t.id }, 'Desmarcada'));
+  if (x) ligaCabe(x, () => t.pessoa);
   l('ag', () => faz('agendar', { tarefa: t.id, data: $('#outro').value, pessoa: t.pessoa }, 'Marcada para ' + br($('#outro').value || p.hoje)));
+  l('mv', () => faz('mover', { tarefa: t.id, de: data, para: $('#outro').value, pessoa: t.pessoa }, 'Passou para ' + br($('#outro').value || p.hoje)));
   l('ed', () => { caixa.close(); formTarefa(x); });
 }
 
+/* ---------- agenda ---------- */
+let modo = 'semana', ref = null, quemA = '', ideias = [];
+/* o que se repete quase todo dia é a rotina: entra nas horas, mas não aparece item por item */
+const diaria = t => (t.repete === 'semana' && t.dias.split(',').length >= 5) || (t.repete === 'cada' && Number(t.cada) === 1);
+const NIVEL = ['Sem tarefas', 'Tranquilo', 'Cheio', 'Passou do horário'];
+function noDia(d, so = quemA) {
+  const aj = (p.ajustes || []).filter(a => a.data === d);
+  return p.tarefas.map(t => {
+    const k = diaDe(t, d); if (!k) return null;
+    const a = aj.find(x => x.tarefa === t.id && x.tipo !== 'folga'); if (a?.tipo === 'tirar') return null;
+    const quem = a?.tipo === 'passar' ? a.pessoa : t.pessoa;
+    return { t, k, quem, folga: aj.some(x => x.tipo === 'folga' && x.pessoa === quem) };
+  }).filter(x => x && (!so || x.quem === so));
+}
+/* Horas de uma pessoa: soma os serviços curtos; o de dia inteiro ocupa tudo o que sobra depois da rotina */
+function horas(l, quem, d) {
+  const x = pessoa(quem), livre = x && x.papel !== 'adm' ? minutosDia(x.horario, dow(d)) : 480;
+  const min = f => l.filter(y => !diasDe(y.t) && f(y.t)).reduce((s, y) => s + (+y.t.tempo || 30), 0), inteiro = l.filter(y => diasDe(y.t)).length;
+  const rotina = min(diaria), resto = min(t => !diaria(t)), cheio = livre || 480;
+  const usa = inteiro ? Math.max(cheio, rotina) + (inteiro - 1) * cheio + resto : rotina + resto;
+  return { quem, usa, livre, n: !l.length ? 0 : !livre || usa > livre + 15 ? 3 : usa > livre * .75 ? 2 : 1 }; // 15 min de tolerância
+}
+function carga(d, so) {
+  const l = noDia(d, so), extra = l.filter(x => !diaria(x.t));
+  const por = [...new Set(l.map(x => x.quem))].map(q => ({ ...horas(l.filter(x => x.quem === q), q, d), folga: l.some(x => x.quem === q && x.folga) }));
+  return { l, extra, por, n: Math.max(0, ...por.map(x => x.n)) };
+}
+const txtHoras = x => x.livre ? `${hm(x.usa)} de ${hm(x.livre)}` : `não trabalha neste dia (${hm(x.usa)} de serviço)`;
+const segunda = d => soma(d, -((dow(d) + 6) % 7)), somaMes = (d, n) => { const x = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1 + n, 1)); return x.toISOString().slice(0, 10); };
+const MESLONGO = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const nomeDe = id => pessoa(id)?.nome || 'Sem pessoa';
+
+/* Como fica o dia desta pessoa se a tarefa entrar nele (sem contar a própria tarefa duas vezes) */
+const comTarefa = (t, quem, d) => horas([...noDia(d, quem).filter(x => x.t.id !== t.id && x.quem === quem), { t, quem }], quem, d);
+function avisoCabe(t, quem, d) {
+  if (!quem || !d || d < p.hoje || pessoa(quem)?.papel === 'adm') return '';
+  const c = comTarefa(t, quem, d); if (c.n < 3) return '';
+  let op = ''; for (let i = 1; i <= 21 && !op; i++) if (comTarefa(t, quem, soma(d, i)).n < 3) op = soma(d, i);
+  return `<div class="alerta"><b>${esc(nomeDe(quem))}, ${comDia(d)}:</b> ${c.livre ? `com esta tarefa fica ${hm(c.usa)} de serviço para ${hm(c.livre)} de trabalho.` : 'não trabalha neste dia.'}${op ? ` <button type="button" class="bt" data-op="${op}">Usar ${comDia(op)}</button>` : ''}</div>`;
+}
+function ligaCabe(t, quem) {
+  const f = () => { $('#cabe').innerHTML = avisoCabe(t, quem(), $('#outro').value); const b = $('#cabe [data-op]'); if (b) b.onclick = () => { $('#outro').value = b.dataset.op; f(); }; };
+  $('#outro').onchange = f; f();
+}
+
+/* Para cada dia que passou do horário, procura na mesma semana um dia em que o serviço caiba */
+function sugere(dias) {
+  const r = [], ja = new Set();
+  for (const d of dias) {
+    if (d < p.hoje) continue;
+    const c = carga(d);
+    for (const x of c.por) {
+      if (x.n < 3 || r.length >= 4 || !x.quem) continue;
+      const meus = c.l.filter(y => y.quem === x.quem);
+      if (!x.livre) { const k = x.quem + dow(d); if (!ja.has(k)) { ja.add(k); r.push({ d, quem: x.quem, fora: meus.length }); } continue; }
+      const cand = c.extra.filter(y => y.quem === x.quem && !ja.has(y.t.id) && diasDe(y.t) <= 1 && !(y.t.repete === 'semana' && y.t.dias.includes(',')))
+        .sort((a, b) => (a.t.turno === 'manha') - (b.t.turno === 'manha') || (a.t.repete === 'semana') - (b.t.repete === 'semana') || (+b.t.tempo || 999) - (+a.t.tempo || 999));
+      for (const y of cand) {
+        const op = [0, 1, 2, 3, 4, 5].map(i => soma(segunda(d), i)).filter(e => e !== d && e >= p.hoje && !noDia(e, x.quem).some(z => z.folga)).map(e => ({ e, c: comTarefa(y.t, x.quem, e) }))
+          .filter(o => o.c.n < 3).sort((a, b) => a.c.usa / a.c.livre - b.c.usa / b.c.livre)[0];
+        if (op) { ja.add(y.t.id); r.push({ d, quem: x.quem, t: y.t, para: op.e, sempre: y.t.repete === 'semana', h: x }); break; }
+      }
+    }
+  }
+  return r;
+}
+const linhaA = x => `<li><div class="item">${img(x.t)}<div><strong>${esc(x.t.nome)}</strong><small>${esc(nomeDe(x.quem))}${x.folga ? ', de folga' : ''} · ${diasDe(x.t) > 1 ? `dia ${x.k} de ${diasDe(x.t)}` : tempoTxt(x.t)}</small></div></div></li>`;
+const barraH = x => `<span class="ph"><span>${esc(nomeDe(x.quem))}${x.folga ? ' (folga)' : ''}: ${txtHoras(x)}</span><span class="trilho" style="margin:4px 0 0;background:#0002"><i style="width:${Math.min(100, x.livre ? x.usa / x.livre * 100 : 100)}%;background:${x.n === 3 ? 'var(--nao)' : 'var(--mato)'}"></i></span></span>`;
+
+const horaCurta = c => { const x = [...c.por].sort((a, b) => b.n - a.n || b.usa - a.usa)[0]; return x.usa < 60 ? x.usa + 'm' : Math.round(x.usa / 60) + 'h'; };
+function vAgenda() {
+  ref ||= p.hoje;
+  const ini = modo === 'semana' ? segunda(ref) : ref.slice(0, 7) + '-01', ano = ref.slice(0, 4);
+  const titulo = modo === 'semana' ? `${br(ini)} a ${br(soma(ini, 6))}` : modo === 'mes' ? `${MESLONGO[ref.slice(5, 7) - 1]} de ${ano}` : ano;
+  let corpo = '', dias = [];
+  if (modo === 'semana') {
+    dias = [0, 1, 2, 3, 4, 5, 6].map(i => soma(ini, i));
+    corpo = `<div class="sem">${dias.map(d => { const c = carga(d); return `<button data-d="${d}" class="n${c.n}${d === p.hoje ? ' hoje' : ''}"><span class="q"><b>${CURTO[dow(d)]}</b>${br(d)}</span><span class="o"><b>${NIVEL[c.n]}</b>${c.por.map(barraH).join('')}${c.extra.length ? `<span style="margin-top:6px">${c.extra.map(x => esc(x.t.nome) + (diasDe(x.t) > 1 ? ` (dia ${x.k} de ${diasDe(x.t)})` : '')).join(', ')}</span>` : ''}</span></button>`; }).join('')}</div>`;
+  } else if (modo === 'mes') {
+    for (let d = ini; d.slice(0, 7) === ini.slice(0, 7); d = soma(d, 1)) dias.push(d);
+    corpo = `<div class="mes">${[1, 2, 3, 4, 5, 6, 0].map(d => `<span>${CURTO[d]}</span>`).join('')}${'<i></i>'.repeat((dow(ini) + 6) % 7)}${dias.map(d => { const c = carga(d); return `<button data-d="${d}" class="n${c.n}${d === p.hoje ? ' hoje' : ''}" aria-label="${nomeDia(d)}, ${br(d)}: ${NIVEL[c.n]}">${+d.slice(8)}<b>${c.l.length ? horaCurta(c) : ''}</b></button>`; }).join('')}</div>
+      <div class="leg">${NIVEL.map((n, i) => `<span><i class="n${i}"></i>${n}</span>`).join('')}</div><p class="dica">${quemA ? 'As horas de serviço do dia, com a rotina.' : 'As horas da pessoa mais ocupada no dia, com a rotina.'}</p>`;
+  } else {
+    const raras = p.tarefas.filter(t => ['mes', 'ano', 'uma'].includes(t.repete) && !/^c\d{8}_/.test(t.id) && (!quemA || t.pessoa === quemA));
+    corpo = MESLONGO.map((m, i) => {
+      const linhas = [];
+      raras.forEach(t => { const ds = []; for (let d = `${ano}-${dois(i + 1)}-01`; +d.slice(5, 7) === i + 1; d = soma(d, 1)) if (diaDe(t, d)) ds.push(d); if (ds.length) linhas.push({ t, ds }); });
+      linhas.sort((a, b) => a.ds[0] < b.ds[0] ? -1 : 1);
+      return `<h2 style="margin-top:22px">${m}</h2>${linhas.length ? `<ul class="lista">${linhas.map(({ t, ds }) => `<li><button class="item" data-d="${ds[0]}">${img(t)}<div><strong>${esc(t.nome)}</strong><small>${junta(ds.map(d => CURTO[dow(d)].toLowerCase() + ' ' + +d.slice(8)))} · ${esc(nomeDe(t.pessoa))}</small></div>${ic('dir')}</button></li>`).join('')}</ul>` : '<p class="dica">Nada além da rotina.</p>'}`;
+    }).join('');
+  }
+  ideias = modo === 'ano' ? [] : sugere(dias);
+  const cheios = dias.filter(d => d >= p.hoje && carga(d).n === 3).length;
+  return `<header class="cab"><h1>Agenda</h1><div class="dia"><button id="ant" aria-label="Anterior">${ic('esq')}</button><strong>${titulo}</strong><button id="seg" aria-label="Próximo">${ic('dir')}</button></div></header>
+    <div class="aba">${[['semana', 'Semana'], ['mes', 'Mês'], ['ano', 'Ano']].map(([k, n]) => `<button data-modo="${k}" aria-pressed="${modo === k}">${n}</button>`).join('')}</div>
+    ${p.rever?.length ? `<section class="sec"><h2>Para rever</h2>${p.rever.map(r => `<div class="ideia"><p>${esc(r.texto)}</p><div class="chips">${r.dia === '' ? '' : `<button class="bt p" data-verR="${esc(r.id)}">Ver o dia</button>`}<button class="bt" data-okR="${esc(r.id)}">${ic('sim')} Já revi</button></div></div>`).join('')}</section>` : ''}
+    <div class="sec"><label class="campo" style="margin:0 0 16px"><span>Mostrar serviço de</span><select id="quemA">${opPessoas(quemA, 'Todos')}</select></label>${corpo}</div>
+    ${modo === 'ano' ? '' : `<section class="sec"><h2>Sugestões</h2>${ideias.map((s, i) => s.fora ? `<div class="ideia"><p><b>${esc(nomeDe(s.quem))}</b> não trabalha ${['no', 'na', 'na', 'na', 'na', 'na', 'no'][dow(s.d)]} ${nomeDia(s.d)}, mas tem ${s.fora === 1 ? '1 tarefa' : s.fora + ' tarefas'}. Quem faz?</p><select id="quemD${i}" aria-label="Quem faz">${todos().filter(o => o.id !== s.quem).map(o => `<option value="${esc(o.id)}">${esc(rotulo(o))}</option>`).join('')}</select><button class="bt p cheio" data-dia="${i}">Passar ${['todo', 'toda', 'toda', 'toda', 'toda', 'toda', 'todo'][dow(s.d)]} ${nomeDia(s.d)}</button><button class="bt cheio" data-ideia="${i}">Ver as tarefas</button></div>` : `<div class="ideia"><p><b>${esc(nomeDe(s.quem))}</b> passou do horário ${s.sempre ? `na ${nomeDia(s.d)}` : `em ${br(s.d)} (${nomeDia(s.d)})`}: ${txtHoras(s.h)}. Passe <b>${esc(s.t.nome)}</b> para ${s.sempre ? `toda ${nomeDia(s.para)}` : `${nomeDia(s.para)}, ${br(s.para)}`}.</p><button class="bt p cheio" data-ideia="${i}">${s.sempre ? 'Mudar sempre' : 'Mudar só desta vez'}</button></div>`).join('') || `<p class="dica">${cheios ? 'Há dias que passaram do horário, mas não achei outro dia na mesma semana. Veja se dá para passar para outra pessoa.' : 'Tudo cabe no horário de trabalho neste período.'}</p>`}${ideias.length ? '<p class="dica">Os tempos são estimativas: corrija em cada tarefa. Antes de mudar, veja se um serviço não depende do outro.</p>' : ''}</section>`}
+    <form class="sec" id="fr"><label class="campo" style="margin:0"><span>Anotar para rever depois</span><input id="rev" maxlength="200" placeholder="Ex.: mudar o dia do curral" autocomplete="off"></label><div class="acoes" style="margin-top:10px"><button class="bt cheio">${ic('mais')} Anotar</button></div></form>`;
+}
+function lAgenda() {
+  const anda = n => { ref = modo === 'semana' ? soma(ref, 7 * n) : somaMes(ref, modo === 'mes' ? n : 12 * n); desenha(); };
+  $('#ant').onclick = () => anda(-1); $('#seg').onclick = () => anda(1);
+  $$('[data-modo]').forEach(b => b.onclick = () => { modo = b.dataset.modo; desenha(); });
+  $('#quemA').onchange = e => { quemA = e.target.value; desenha(); };
+  $$('[data-dia]').forEach(b => b.onclick = () => { const s = ideias[b.dataset.dia]; b.disabled = true; faz('passarDia', { de: s.quem, para: $('#quemD' + b.dataset.dia).value, dia: String(dow(s.d)) }, 'Tarefas passadas').then(ok => { if (!ok) b.disabled = false; }); });
+  $$('[data-verR]').forEach(b => b.onclick = () => {
+    const r = p.rever.find(x => x.id === b.getAttribute('data-verR'));
+    ref = p.hoje; while (String(dow(ref)) !== r.dia) ref = soma(ref, 1);
+    modo = 'semana'; quemA = pessoa(r.pessoa) ? r.pessoa : ''; const d = ref; desenha(); $(`[data-d="${d}"]`)?.scrollIntoView({ block: 'center' });
+  });
+  $$('[data-okR]').forEach(b => b.onclick = () => { b.disabled = true; faz('revisto', { id: b.getAttribute('data-okR') }, 'Tirado da lista'); });
+  $('#fr').onsubmit = e => { e.preventDefault(); const b = $('#fr button'); b.disabled = true; faz('anotarRever', { texto: $('#rev').value }, 'Anotado').then(ok => { if (!ok) b.disabled = false; }); };
+  $$('[data-ideia]').forEach(b => b.onclick = () => {
+    const s = ideias[b.dataset.ideia];
+    if (s.fora) { aba = 'dia'; abertos[s.quem] = true; seguro(() => painel(s.d)); return scrollTo(0, 0); }
+    if (s.sempre) faz('salvarTarefa', { ...s.t, dias: String(dow(s.para)) }, `Agora é toda ${nomeDia(s.para)}`);
+    else faz('mover', { tarefa: s.t.id, de: s.d, para: s.para, pessoa: s.quem }, 'Passou para ' + br(s.para));
+  });
+  $$('[data-d]').forEach(b => b.onclick = () => {
+    const d = b.dataset.d, c = carga(d), rot = c.l.filter(x => diaria(x.t));
+    abreCaixa(`<h2>${nomeDia(d)}, ${br(d)}</h2><p>${NIVEL[c.n]}</p>${c.por.map(barraH).join('')}${rot.length ? `<p style="margin-top:10px">${rot.length === 1 ? '1 tarefa' : rot.length + ' tarefas'} de rotina${c.extra.length ? ` e mais ${c.extra.length}:` : '.'}</p>` : ''}<ul class="lista">${c.extra.map(linhaA).join('')}</ul><div class="acoes"><button class="bt p cheio" id="vaiD">Abrir este dia</button>${d >= p.hoje ? '<button class="bt cheio" id="novaD">Nova tarefa neste dia</button>' : ''}<button class="bt cheio" data-fecha>Fechar</button></div>`);
+    $('#vaiD').onclick = () => { caixa.close(); aba = 'dia'; seguro(() => painel(d)); scrollTo(0, 0); };
+    if ($('#novaD')) $('#novaD').onclick = () => { caixa.close(); formTarefa({ repete: 'uma', data: d }); };
+  });
+}
+
+/* ---------- tarefas ---------- */
+let busca = '';
+const liso = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const GRUPO = { rotina: t => !['uma', 'guardada'].includes(t.repete), uma: t => t.repete === 'uma' && t.data >= p.hoje, guardada: t => t.repete === 'guardada' };
+function listaTarefas() {
+  const ps = liso(busca).split(/\s+/).filter(Boolean);
+  const l = p.tarefas.filter(t => ps.length ? (t.repete !== 'uma' || t.data >= p.hoje) && ps.every(x => liso([t.nome, t.detalhe, t.comprar, quando(t), pessoa(t.pessoa)?.nome].join(' ')).includes(x)) : GRUPO[filtro](t))
+    .filter(t => !quem || t.pessoa === quem).sort((a, b) => !ps.length && filtro === 'uma' ? (a.data < b.data ? -1 : 1) : a.ordem - b.ordem);
+  const prox = t => { if (['semana', 'uma', 'guardada'].includes(t.repete)) return ''; const d = proximas(t, 1)[0]; return d ? '<small>Próxima: ' + comDia(d) + '</small>' : ''; };
+  return (ps.length ? `<p class="dica">${l.length === 1 ? '1 tarefa encontrada' : l.length + ' tarefas encontradas'}, contando as guardadas.</p>` : '') +
+    `<ul class="lista" style="margin-top:8px">${l.map(t => `<li><button class="item" data-t="${esc(t.id)}">${img(t)}<div><strong>${esc(t.nome)}</strong><small>${esc(quando(t))}${t.repete === 'guardada' ? '' : ' · ' + esc(nomeDe(t.pessoa))} · ${tempoTxt(t)}</small>${prox(t)}</div>${ic('dir')}</button></li>`).join('') || '<li>Nenhuma tarefa aqui.</li>'}</ul>`;
+}
 function vTarefas() {
-  const grupo = { rotina: t => ['semana', 'cada', 'mes'].includes(t.repete), uma: t => t.repete === 'uma' && t.data >= p.hoje, guardada: t => t.repete === 'guardada' }[filtro];
-  const l = p.tarefas.filter(grupo).filter(t => !quem || t.pessoa === quem).sort((a, b) => filtro === 'uma' ? (a.data < b.data ? -1 : 1) : a.ordem - b.ordem);
-  return `<header class="cab"><h1>Tarefas</h1></header><div class="aba">${[['rotina', 'Rotina'], ['uma', 'Com dia marcado'], ['guardada', 'Guardadas']].map(([k, n]) => `<button data-f="${k}" aria-pressed="${filtro === k}">${n}</button>`).join('')}</div>
+  return `<header class="cab"><h1>Tarefas</h1></header><div class="sec"><div class="procura">${ic('busca')}<input id="busca" type="search" value="${esc(busca)}" placeholder="Buscar tarefa" aria-label="Buscar tarefa" autocomplete="off" enterkeyhint="search"></div></div>
+    <div class="aba" id="abasT" ${busca.trim() ? 'hidden' : ''}>${[['rotina', 'Rotina'], ['uma', 'Com dia marcado'], ['guardada', 'Guardadas']].map(([k, n]) => `<button data-f="${k}" aria-pressed="${filtro === k}">${n}</button>`).join('')}</div>
     <div class="sec"><button class="bt p cheio" id="nova">${ic('mais')} Nova tarefa</button><label class="campo"><span>Mostrar tarefas de</span><select id="quem">${opPessoas(quem, 'Todos')}</select></label>
-    ${filtro === 'guardada' ? '<p style="margin-top:14px;color:var(--cinza)">Serviços de vez em quando. Toque para escolher o dia e quem faz.</p>' : ''}
-    <ul class="lista" style="margin-top:8px">${l.map(t => `<li><button class="item" data-t="${esc(t.id)}">${img(t)}<div><strong>${esc(t.nome)}</strong><small>${esc(quando(t))}${filtro === 'guardada' ? '' : ' · ' + esc(pessoa(t.pessoa)?.nome || 'sem pessoa')}</small></div>${ic('dir')}</button></li>`).join('') || '<li>Nenhuma tarefa aqui.</li>'}</ul></div>`;
+    ${filtro === 'guardada' && !busca.trim() ? '<p class="dica">Serviços de vez em quando. Toque para escolher o dia e quem faz.</p>' : ''}<div id="listaT">${listaTarefas()}</div></div>`;
 }
 function lTarefas() {
   $$('[data-f]').forEach(b => b.onclick = () => { filtro = b.dataset.f; desenha(); });
   $('#quem').onchange = e => { quem = e.target.value; desenha(); };
   $('#nova').onclick = () => formTarefa({ repete: filtro === 'rotina' ? 'semana' : filtro, data: p.hoje });
-  $$('.item[data-t]').forEach(b => b.onclick = () => {
+  $('#busca').oninput = e => { busca = e.target.value; $('#abasT').hidden = !!busca.trim(); $('#listaT').innerHTML = listaTarefas(); ligaLista(); };
+  ligaLista();
+}
+function ligaLista() {
+  carregaFotos();
+  $$('#listaT [data-t]').forEach(b => b.onclick = () => {
     const t = p.tarefas.find(x => x.id === b.dataset.t);
     if (t.repete !== 'guardada') return formTarefa(t);
-    abreCaixa(`<h2>${esc(t.nome)}</h2><p>${esc(t.detalhe)}</p><label class="campo"><span>Que dia</span><input type="date" id="outro" value="${p.hoje}" min="${p.hoje}"></label><label class="campo"><span>Quem faz</span><select id="para">${opPessoas(t.pessoa)}</select></label><div class="acoes"><button class="bt p cheio" id="ag">Marcar</button><button class="bt cheio" id="ed">Mudar a tarefa</button><button class="bt cheio" data-fecha>Fechar</button></div>`);
+    abreCaixa(`<h2>${esc(t.nome)}</h2><p>${esc(t.detalhe)}</p><label class="campo"><span>Que dia</span><input type="date" id="outro" value="${p.hoje}" min="${p.hoje}"></label><label class="campo"><span>Quem faz</span><select id="para">${opPessoas(t.pessoa)}</select></label><div id="cabe"></div><div class="acoes"><button class="bt p cheio" id="ag">Marcar</button><button class="bt cheio" id="ed">Mudar a tarefa</button><button class="bt cheio" data-fecha>Fechar</button></div>`);
+    ligaCabe(t, () => $('#para').value); $('#para').onchange = $('#outro').onchange;
     $('#ag').onclick = () => faz('agendar', { tarefa: t.id, data: $('#outro').value, pessoa: $('#para').value }, 'Tarefa marcada');
     $('#ed').onclick = () => { caixa.close(); formTarefa(t); };
   });
 }
+
+/* ---------- compras ---------- */
+const pedidos = () => p.avisos.filter(a => a.tipo === 'compra' && a.visto !== 'sim');
+const nCompras = () => (p.compras || []).length + pedidos().length;
+function vCompras() {
+  const l = p.compras || [], ped = pedidos(), feitos = p.comprados || [];
+  const sub = c => c.origem === 'anotado' ? 'Anotado por ' + c.pessoaNome : (c.origem === 'falta' ? `${c.pessoaNome} não conseguiu fazer: ` : 'Para: ') + c.para + (c.data ? ', ' + comDia(c.data) : '');
+  const texto = '*Compras da Fazendinha*\n' + [...l.map(c => `• ${c.origem === 'falta' ? 'Material para ' + c.para : c.item + (c.para ? ` (${c.para}${c.data ? ', ' + br(c.data) : ''})` : '')}${pessoa(c.quem) ? ' - ' + nomeDe(c.quem) + ' compra' : ''}`), ...ped.map(a => `• Pedido de ${a.pessoaNome} (ouvir no aplicativo)`)].join('\n');
+  return `<header class="cab"><h1>Compras</h1></header><form class="sec" id="fc"><label class="campo" style="margin:0"><span>Precisa comprar</span><input id="item" maxlength="120" placeholder="Ex.: 2 sacos de ração" autocomplete="off"></label><div class="acoes" style="margin-top:10px"><button class="bt p cheio">${ic('mais')} Pôr na lista</button></div></form>
+    ${ped.length ? `<section class="sec"><h2>Pedidos dos prestadores</h2><ul class="lista">${ped.map(a => avisoLi(a, 'Comprei', a.pessoaNome)).join('')}</ul></section>` : ''}
+    <section class="sec"><h2>Falta comprar</h2>${l.length ? `<ul class="lista">${l.map(c => `<li><div class="item"><div><strong>${esc(c.item)}</strong><small>${esc(sub(c))}</small>${quemCompra(c)}</div></div><div class="anexos" style="padding-left:0">${btCompra(c)}<button class="bt p" data-comprei="${esc(c.id)}">${ic('sim')} Comprei</button></div></li>`).join('')}</ul>` : '<p class="dica">Nada na lista.</p>'}
+    ${l.length + ped.length ? `<div class="acoes"><a class="bt zap cheio" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(texto)}">Mandar lista no WhatsApp</a></div>` : ''}
+    <p class="dica">Entra sozinho aqui: o que as tarefas dos próximos 15 dias precisam (campo “Precisa comprar” da tarefa) e quando o prestador marca “Faltou material”.</p></section>
+    ${feitos.length ? `<section class="sec"><h2>Comprado nos últimos 7 dias</h2><ul class="lista">${feitos.map(c => `<li><div class="item"><div><strong>${esc(c.item)}</strong><small>${esc(sub(c))}</small></div><button class="bt" data-volta="${esc(c.id)}">${ic('desfaz')} Voltar</button></div></li>`).join('')}</ul></section>` : ''}`;
+}
+function lCompras() {
+  ligaVisto();
+  $('#fc').onsubmit = e => { e.preventDefault(); const b = $('#fc button'); b.disabled = true; faz('addCompra', { item: $('#item').value }, 'Entrou na lista').then(ok => { if (!ok) b.disabled = false; }); };
+  const l = (k, sim, m) => $$(`[data-${k}]`).forEach(b => b.onclick = () => { b.disabled = true; faz('comprou', { id: b.dataset[k], sim }, m).then(ok => { if (!ok) b.disabled = false; }); });
+  const q = (k, sim, m) => $$(`[data-${k}]`).forEach(b => b.onclick = () => { b.disabled = true; faz('euCompro', { id: b.dataset[k], sim }, m).then(ok => { if (!ok) seguro(painel); }); });
+  q('eu', true, 'Ficou com você'); q('naoeu', false, 'Liberado para a outra comprar');
+  l('comprei', true, 'Marcado como comprado'); l('volta', false, 'Voltou para a lista');
+}
+
+const TEMPOS = ['5', '10', '15', '20', '30', '45', '60', '90', '120', '180', '240', '1d', '2d', '3d', '4d', '5d', '6d', '8d', '10d'];
+const opTempo = s => (TEMPOS.includes(s) ? TEMPOS : [...TEMPOS, s]).map(v => `<option value="${esc(v)}" ${v === s ? 'selected' : ''}>${v === '240' ? 'Meio dia (4h)' : v === '1d' ? 'O dia inteiro' : tempoTxt({ tempo: v })}</option>`).join('');
 function formTarefa(o) {
   const t = { nome: '', detalhe: '', passos: '', figura: 'estrela', selo: '', foto: '', audio: '', pessoa: prest()[0]?.id || '', turno: 'dia', repete: 'semana', dias: '', cada: '3', inicio: p.hoje, diaMes: '1', meses: '', data, pedeFoto: '', pedeNumero: '', unidade: '', ...o };
   let novaFoto = null, novoAudio = null, tirarFoto = false, tirarAudio = false, figura = t.figura;
@@ -411,11 +650,19 @@ function formTarefa(o) {
     <label class="campo" style="margin-top:0"><span>Nome da tarefa</span><input id="nome" maxlength="80" value="${esc(t.nome)}" placeholder="Ex.: Podar a mangueira" autocomplete="off"></label>
     <label class="campo"><span>O que é para fazer</span><small>O celular lê este texto em voz alta. Frases curtas.</small><textarea id="detalhe" maxlength="600">${esc(t.detalhe)}</textarea></label>
     <label class="campo"><span>Quem faz</span><select id="pessoa">${opPessoas(t.pessoa, 'Escolher depois')}</select></label>
-    <label class="campo"><span>Quando</span><select id="repete">${[['uma', 'Um dia só'], ['semana', 'Toda semana'], ['cada', 'De tantos em tantos dias'], ['mes', 'Todo mês'], ['guardada', 'Guardar sem dia marcado']].map(([v, n]) => `<option value="${v}" ${t.repete === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-    <div data-q="uma"><label class="campo"><span>Data</span><input type="date" id="data" value="${esc(t.data || data)}"></label></div>
-    <fieldset data-q="semana"><legend>Dias da semana</legend><div class="chips">${[1, 2, 3, 4, 5, 6, 0].map(d => ck('dias', d, CURTO[d], String(t.dias).split(',').includes(String(d)))).join('')}</div></fieldset>
-    <div data-q="cada"><label class="campo"><span>Repetir a cada quantos dias</span><input type="number" id="cada" min="1" max="365" value="${esc(t.cada || 3)}"></label><label class="campo"><span>Começando em</span><input type="date" id="inicio" value="${esc(t.inicio || p.hoje)}"></label></div>
-    <div data-q="mes"><label class="campo"><span>Dia do mês</span><input type="number" id="diaMes" min="1" max="31" value="${esc(t.diaMes || 1)}"><small>Se cair no domingo, aparece na segunda.</small></label><fieldset><legend>Só nestes meses (vazio é todo mês)</legend><div class="chips">${MESES.map((m, i) => ck('meses', i + 1, m, String(t.meses).split(',').includes(String(i + 1)))).join('')}</div></fieldset></div>
+    <label class="campo"><span>Quando</span><select id="repete">${[['uma', 'Um dia só'], ['semana', 'Toda semana'], ['quinzena', 'A cada 15 dias (quinzenal)'], ['mes', 'Mensal, trimestral ou semestral'], ['ano', 'Todo ano, na mesma data'], ['cada', 'De tantos em tantos dias'], ['guardada', 'Guardar sem dia marcado']].map(([v, n]) => `<option value="${v}" ${t.repete === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <div data-q="uma ano"><label class="campo"><span>Data</span><input type="date" id="data" value="${esc(t.data || data)}"><small data-q="ano">Repete todo ano nesse dia e mês.</small></label></div>
+    <fieldset data-q="semana"><legend>Dias da semana</legend><div class="chips">${[1, 2, 3, 4, 5, 6, 0].map(d => ck('dias', d, CURTO[d], t.repete === 'semana' && tem(t.dias, d))).join('')}</div></fieldset>
+    <div data-q="cada"><label class="campo"><span>Repetir a cada quantos dias</span><input type="number" id="cada" min="1" max="365" value="${esc(t.cada || 3)}"></label></div>
+    <div data-q="cada quinzena"><label class="campo"><span>Primeira vez em</span><input type="date" id="inicio" value="${esc(t.inicio || p.hoje)}"><small data-q="quinzena">Depois repete de 2 em 2 semanas, no mesmo dia da semana.</small></label></div>
+    <div data-q="mes"><fieldset><legend>Em quais meses</legend><div class="chips"><button type="button" class="bt" data-m="1">Todo mês</button><button type="button" class="bt" data-m="3">Trimestral</button><button type="button" class="bt" data-m="6">Semestral</button></div><div class="chips meses">${MESES.map((m, i) => ck('meses', i + 1, m, t.repete === 'mes' && (!t.meses || tem(t.meses, i + 1)))).join('')}</div><small style="color:var(--cinza)">Toque nos meses para mudar. Para uma vez por ano, deixe só um.</small></fieldset>
+      <fieldset><legend>Em que dia</legend><div class="chips">${ck('tipoMes', 'dia', 'Dia do mês', !t.semanaMes, 'radio')}${ck('tipoMes', 'semana', 'Semana do mês', t.semanaMes, 'radio')}</div></fieldset>
+      <label class="campo" id="mDia"><span>Dia do mês</span><input type="number" id="diaMes" min="1" max="31" value="${esc(t.diaMes || 1)}"></label>
+      <div id="mSem"><fieldset><legend>Qual semana</legend><div class="chips">${[['1', '1ª'], ['2', '2ª'], ['3', '3ª'], ['4', '4ª'], ['U', 'Última']].map(([k, n]) => ck('semanaMes', k, n, (t.semanaMes || '1') === k, 'radio')).join('')}</div></fieldset><fieldset><legend>Quais dias dessa semana</legend><div class="chips">${[1, 2, 3, 4, 5, 6, 0].map(d => ck('diasM', d, CURTO[d], t.semanaMes ? tem(t.dias, d) : d === 1)).join('')}</div><small style="color:var(--cinza)">Se o serviço leva 2 ou 3 dias, marque todos. A 1ª semana é a da primeira segunda-feira do mês.</small></fieldset></div></div>
+    <fieldset id="cfds"><legend>Se cair no sábado ou domingo</legend><div class="chips">${ck('fds', 'segunda', 'Passar para segunda', passaSegunda({ ...t, repete: 'ano' }) && !(t.id && t.repete === 'cada' && !passaSegunda(t)), 'radio')}${ck('fds', 'nao', 'Deixar no dia', t.fds === 'nao' || (t.id && t.repete === 'cada' && !passaSegunda(t)), 'radio')}</div></fieldset>
+    <label class="campo"><span>Quanto tempo leva</span><select id="tempo">${opTempo(t.tempo || '30')}</select><small id="dicaT"></small></label>
+    <p class="previa" id="previa"></p><div id="cabe"></div>
+    <label class="campo"><span>Precisa comprar</span><small>Opcional. Entra na lista de Compras 15 dias antes. Separe com vírgula.</small><input id="comprar" maxlength="300" value="${esc(t.comprar || '')}" placeholder="Ex.: veneno para cupim, luva" autocomplete="off"></label>
     <fieldset><legend>Horário</legend><div class="chips">${ck('turno', 'manha', 'De manhã', t.turno === 'manha', 'radio')}${ck('turno', 'dia', 'Durante o dia', t.turno !== 'manha', 'radio')}</div></fieldset>
     <fieldset><legend>Figura</legend><div class="figs">${Object.keys(FIGURAS).map(k => `<button type="button" data-fig="${k}" aria-label="${k}" aria-pressed="${k === figura}">${fig(k)}</button>`).join('')}</div></fieldset>
     <label class="campo"><span>Número em cima da figura</span><small>Para não confundir lugares parecidos, como canil 1, 2 e 3.</small><input id="selo" maxlength="2" value="${esc(t.selo)}" autocomplete="off"></label>
@@ -427,8 +674,29 @@ function formTarefa(o) {
     <div class="acoes" style="margin-top:28px"><button class="bt p cheio" id="salva">Salvar</button><button type="button" class="bt cheio" id="sai">Cancelar</button>${t.id ? '<button type="button" class="bt perigo cheio" id="apaga">Apagar tarefa</button>' : ''}</div></form>`;
   scrollTo(0, 0);
   const v = id => $('#' + id).value.trim(), marcados = n => $$(`[name=${n}]:checked`).map(e => e.value).join(',');
-  const ajeita = () => { $$('[data-q]').forEach(e => e.hidden = e.dataset.q !== $('#repete').value); $('#cu').hidden = !marcados('pn'); };
-  $('#repete').onchange = $('[name=pn]').onchange = ajeita; ajeita();
+  const repeticao = () => {
+    const r = v('repete'), sem = r === 'mes' && marcados('tipoMes') === 'semana', ms = marcados('meses');
+    return { repete: r, dias: r === 'semana' ? marcados('dias') : sem ? marcados('diasM') : '', cada: v('cada'), inicio: v('inicio'), diaMes: v('diaMes'), meses: ms.split(',').length === 12 ? '' : ms, data: v('data'), semanaMes: sem ? marcados('semanaMes') : '', fds: marcados('fds') };
+  };
+  const ajeita = () => {
+    const r = repeticao();
+    $$('[data-q]').forEach(e => e.hidden = !e.dataset.q.split(' ').includes(r.repete)); $('#cu').hidden = !marcados('pn');
+    $('#mDia').hidden = !!r.semanaMes; $('#mSem').hidden = !r.semanaMes;
+    $('#cfds').hidden = !['cada', 'quinzena', 'mes', 'ano'].includes(r.repete) || !!r.semanaMes;
+    $('#dicaT').textContent = /^([2-9]|\d\d)d$/.test(v('tempo')) ? 'Marque só o primeiro dia. Os outros vêm em seguida, nos dias em que a pessoa trabalha.' : 'Uma estimativa basta. A Agenda usa para somar as horas do dia.';
+    const l = r.repete === 'mes' && !marcados('meses') ? [] : proximas(r, r.repete === 'uma' ? 1 : 4);
+    $('#previa').hidden = r.repete === 'guardada';
+    $('#previa').innerHTML = l.length ? `<b>${r.repete === 'uma' ? 'Vai aparecer em' : 'Próximas datas'}:</b> ${(r.repete === 'uma' ? diasSeguidos({ ...r, tempo: v('tempo'), pessoa: v('pessoa') }, l[0]) : l).map(comDia).join(', ')}` : 'Escolha acima para ver as próximas datas.';
+    $('#cabe').innerHTML = l.length ? avisoCabe({ ...r, id: t.id, tempo: v('tempo') }, v('pessoa'), l[0]) : '';
+    const b = $('#cabe [data-op]'); if (b) { b.hidden = r.repete !== 'uma'; b.onclick = () => { $('#data').value = b.dataset.op; ajeita(); }; }
+  };
+  $('#f').onchange = $('#f').oninput = ajeita;
+  $$('[data-m]').forEach(b => b.onclick = () => {
+    const n = +b.dataset.m, at = marcados('meses').split(',').filter(Boolean), base = at.length && at.length < 12 ? +at[0] : +p.hoje.slice(5, 7) % 12 + 1;
+    $$('[name=meses]').forEach(e => e.checked = (+e.value - base + 12) % n === 0); ajeita();
+  });
+  if (!marcados('meses')) $$('[name=meses]').forEach(e => e.checked = true);
+  ajeita();
   $$('[data-fig]').forEach(b => b.onclick = () => { figura = b.dataset.fig; $$('[data-fig]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   const mostra = () => {
     const tf = novaFoto || (t.foto && !tirarFoto), ta = novoAudio || (t.audio && !tirarAudio);
@@ -447,16 +715,40 @@ function formTarefa(o) {
   $('#f').onsubmit = async e => {
     e.preventDefault(); if (gravador) return dizer('Termine a gravação primeiro.');
     const b = $('#salva'); b.disabled = true; b.textContent = 'Salvando…';
-    const ok = await faz('salvarTarefa', { id: t.id, nome: v('nome'), detalhe: v('detalhe'), passos: v('passos'), figura, selo: v('selo'), pessoa: v('pessoa'), turno: marcados('turno'), repete: v('repete'), dias: marcados('dias'), cada: v('cada'), inicio: v('inicio'), diaMes: v('diaMes'), meses: marcados('meses'), data: v('data'),
+    if (v('repete') === 'mes' && !marcados('meses')) { b.disabled = false; b.textContent = 'Salvar'; return dizer('Escolha pelo menos um mês.'); }
+    const ok = await faz('salvarTarefa', { id: t.id, nome: v('nome'), detalhe: v('detalhe'), passos: v('passos'), figura, selo: v('selo'), pessoa: v('pessoa'), turno: marcados('turno'), ...repeticao(), comprar: v('comprar'), tempo: v('tempo'),
       pedeFoto: marcados('pf') ? 'sim' : '', pedeNumero: marcados('pn') ? 'sim' : '', unidade: v('unidade'), novaFoto, novoAudio, tirarFoto, tirarAudio }, 'Tarefa salva');
     if (!ok && b.isConnected) { b.disabled = false; b.textContent = 'Salvar'; }
   };
 }
 
 const linkDe = x => p.config.servidor && p.config.pagina ? `${p.config.pagina}?s=${p.config.servidor}&p=${x.chave}` : '';
+/* "Seg, ter: 8h · qua: 5h" */
+function resumoH(h) {
+  if (!h) return 'Horário não definido';
+  const g = {}; [1, 2, 3, 4, 5, 6, 0].forEach(w => { const m = minutosDia(h, w); if (m) (g[m] ||= []).push(CURTO[w].toLowerCase()); });
+  const pos = l => (CURTO.findIndex(c => c.toLowerCase() === l[0]) + 6) % 7;
+  return Object.values(g).sort((a, b) => pos(a) - pos(b)).map(l => `${l.length === 5 && l[0] === 'seg' && l[4] === 'sex' ? 'seg a sex' : junta(l)}: ${hm(minutosDia(h, CURTO.findIndex(c => c.toLowerCase() === l[0])))}`).join(' · ');
+}
+const PADRAO = '1=07:00-12:00,13:00-16:00;2=07:00-12:00,13:00-16:00;3=07:00-12:00,13:00-16:00;4=07:00-12:00,13:00-16:00;5=07:00-12:00,13:00-16:00';
+function editaHorario(h) {
+  const m = Object.fromEntries(h.split(';').filter(Boolean).map(x => [x[0], x.slice(2).split(',').map(f => f.split('-'))]));
+  const hora = (w, i, k, r) => `<input type="time" data-h="${w}${i}${k}" value="${m[w]?.[i]?.[k] || ''}" aria-label="${DIAS[w]}, ${r}">`;
+  return `<fieldset id="hor"><legend>Horário de trabalho</legend><small style="color:var(--cinza)">Se há almoço, preencha os dois períodos. Deixe em branco o dia que não trabalha.</small>${[1, 2, 3, 4, 5, 6, 0].map(w => `<div class="hd"><b>${CURTO[w]}</b><span>${hora(w, 0, 0, 'começa')}<i>às</i>${hora(w, 0, 1, 'para')}</span><span>${hora(w, 1, 0, 'volta')}<i>às</i>${hora(w, 1, 1, 'termina')}</span></div>`).join('')}<button type="button" class="bt cheio" id="copiaH">Copiar segunda para terça a sexta</button></fieldset>`;
+}
+/* devolve o texto do horário, ou null se algo está pela metade ou invertido */
+function leHorario() {
+  const r = []; let ruim = false;
+  for (const w of [1, 2, 3, 4, 5, 6, 0]) {
+    const f = [0, 1].map(i => [0, 1].map(k => $(`[data-h="${w}${i}${k}"]`).value.slice(0, 5))).filter(x => x[0] || x[1]);
+    if (f.some(x => !x[0] || !x[1] || x[0] >= x[1]) || (f[1] && f[1][0] < f[0][1])) ruim = true;
+    if (f.length) r.push(w + '=' + f.map(x => x.join('-')).join(','));
+  }
+  return ruim ? null : r.join(';');
+}
 function vEquipe() {
-  return `<header class="cab"><h1>Equipe</h1></header><div class="sec"><p style="color:var(--cinza)">Cada pessoa tem um link só dela. É só abrir no celular, sem senha.</p><ul class="lista" style="margin-top:8px">${p.equipe.map(x => { const l = linkDe(x);
-    return `<li><button class="item" data-p="${esc(x.id)}"><div class="img" style="flex:none">${fig(x.figura)}</div><div><strong>${esc(x.nome)}</strong><small>${x.papel === 'adm' ? 'Administradora, também pode ter tarefas' : 'Recebe tarefas'}</small></div>${ic('dir')}</button>${l ? `<div class="anexos"><a class="bt zap" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Oi, ' + x.nome + '! Este é o seu link do aplicativo da Fazendinha: ' + l)}">Mandar link no WhatsApp</a><button class="bt" data-copia="${esc(l)}">Copiar</button></div>` : ''}</li>`; }).join('')}</ul><button class="bt p cheio" id="nova" style="margin-top:18px">${ic('mais')} Nova pessoa</button></div>`;
+  return `<header class="cab"><h1>Equipe</h1></header>${chipsMais()}<div class="sec"><p style="color:var(--cinza)">Cada pessoa tem um link só dela. É só abrir no celular, sem senha.</p><ul class="lista" style="margin-top:8px">${p.equipe.map(x => { const l = linkDe(x);
+    return `<li><button class="item" data-p="${esc(x.id)}"><div class="img" style="flex:none">${fig(x.figura)}</div><div><strong>${esc(x.nome)}</strong><small>${x.papel === 'adm' ? 'Administradora, também pode ter tarefas' : esc(resumoH(x.horario))}</small></div>${ic('dir')}</button>${l ? `<div class="anexos"><a class="bt zap" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Oi, ' + x.nome + '! Este é o seu link do aplicativo da Fazendinha: ' + l)}">Mandar link no WhatsApp</a><button class="bt" data-copia="${esc(l)}">Copiar</button></div>` : ''}</li>`; }).join('')}</ul><button class="bt p cheio" id="nova" style="margin-top:18px">${ic('mais')} Nova pessoa</button></div>`;
 }
 function lEquipe() {
   $$('[data-copia]').forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.copia).then(() => dizer('Link copiado'), () => dizer('Não consegui copiar.')));
@@ -464,10 +756,19 @@ function lEquipe() {
     let f = x.figura || 'pessoa';
     abreCaixa(`<h2>${x.id ? 'Mudar pessoa' : 'Nova pessoa'}</h2><label class="campo"><span>Nome</span><input id="np" maxlength="40" value="${esc(x.nome || '')}" autocomplete="off"></label><fieldset><legend>Figura</legend><div class="figs">${['homem', 'mulher', 'pessoa', 'flor', 'cavalo', 'vaca', 'galinha', 'estrela'].map(k => `<button type="button" data-fig="${k}" aria-label="${k}" aria-pressed="${k === f}">${fig(k)}</button>`).join('')}</div></fieldset>
       ${x.id ? '' : '<label class="campo"><span>Tipo</span><select id="pp"><option value="prestador">Recebe tarefas</option><option value="adm">Administradora</option></select></label>'}
+      ${x.papel === 'adm' ? '' : editaHorario(x.id ? x.horario || '' : PADRAO)}
       <div class="acoes"><button class="bt p cheio" id="sp">Salvar</button>${x.id ? '<button class="bt cheio" id="nc">Trocar o link (perdeu o celular)</button><button class="bt perigo cheio" id="rp">Remover da equipe</button>' : ''}<button class="bt cheio" data-fecha>Cancelar</button></div>`);
     $$('[data-fig]', caixa).forEach(b => b.onclick = () => { f = b.dataset.fig; $$('[data-fig]', caixa).forEach(y => y.setAttribute('aria-pressed', y === b)); });
+    if ($('#copiaH')) $('#copiaH').onclick = () => [2, 3, 4, 5].forEach(w => ['00', '01', '10', '11'].forEach(k => { $(`[data-h="${w}${k}"]`).value = $(`[data-h="1${k}"]`).value; }));
+    if ($('#pp')) $('#pp').onchange = e => { $('#hor').hidden = e.target.value === 'adm'; };
     const manda = (e, m) => faz('salvarPessoa', { id: x.id, nome: $('#np').value, figura: f, papel: $('#pp')?.value, ...e }, m);
-    $('#sp').onclick = () => manda({}, 'Salvo');
+    $('#sp').onclick = () => {
+      if (!$('#hor') || $('#hor').hidden) return manda({}, 'Salvo');
+      const h = leHorario();
+      if (h === null) return dizer('Confira os horários: falta preencher ou está invertido.');
+      if (!h) return dizer('Preencha pelo menos um dia de trabalho.');
+      manda({ horario: h }, 'Salvo');
+    };
     if (x.id) { $('#nc').onclick = () => x.id === eu.id ? dizer('Peça para a outra administradora trocar o seu.') : manda({ novaChave: true }, 'Link novo criado. O antigo parou de funcionar.'); $('#rp').onclick = () => manda({ ativa: 'nao' }, 'Pessoa removida'); }
   };
   $$('[data-p]').forEach(b => b.onclick = () => form(pessoa(b.dataset.p)));
@@ -476,7 +777,7 @@ function lEquipe() {
 
 function vResumo() {
   const nm = Object.entries(p.numerosDoMes), sm = Object.entries(p.semana);
-  return cabDia('Resumo do dia') + `<div class="sec"><div class="acoes" style="margin-top:0"><a class="bt zap cheio" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(p.texto)}">Mandar no WhatsApp</a><button class="bt cheio" id="mail">Mandar por e-mail agora</button></div><div class="texto">${esc(p.texto).replace(/\*([^*\n]+)\*/g, '<b>$1</b>')}</div></div>
+  return cabDia('Resumo do dia') + chipsMais() + `<div class="sec"><div class="acoes" style="margin-top:0"><a class="bt zap cheio" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(p.texto)}">Mandar no WhatsApp</a><button class="bt cheio" id="mail">Mandar por e-mail agora</button></div><div class="texto">${esc(p.texto).replace(/\*([^*\n]+)\*/g, '<b>$1</b>')}</div></div>
     ${sm.length ? `<section class="sec"><h2>Últimos 7 dias</h2>${sm.map(([, s]) => { const t = s.feito + s.nao + s.sem; return `<p style="margin-top:12px"><b>${esc(s.nome || 'Sem pessoa')}</b>: ${s.feito} feitas, ${s.nao} não feitas, ${s.sem} sem resposta</p><div class="trilho"><i style="width:${s.feito / t * 100}%"></i><i style="width:${s.nao / t * 100}%"></i></div>`; }).join('')}</section>` : ''}
     ${nm.length ? `<section class="sec"><h2>No mês, até este dia</h2>${nm.map(([u, n]) => `<p style="font-size:34px;font-weight:700">${n} ${esc(u)}</p>`).join('')}</section>` : ''}
     <section class="sec"><h2>Aviso automático no fim do dia</h2>
