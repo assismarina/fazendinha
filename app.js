@@ -317,6 +317,11 @@ function desenha() {
 const cabDia = titulo => `<header class="cab"><h1>${titulo}</h1><div class="dia"><button id="ant" aria-label="Dia anterior">${ic('esq')}</button><strong>${data === p.hoje ? 'Hoje, ' : ''}${nomeDia(data)}, ${br(data)}</strong><button id="seg" aria-label="Próximo dia">${ic('dir')}</button></div></header>`;
 const ligaDia = () => { $('#ant').onclick = () => seguro(() => painel(soma(data, -1))); $('#seg').onclick = () => seguro(() => painel(soma(data, 1))); };
 
+/* Cada pessoa fica recolhida; só as minhas (e as sem pessoa) começam abertas. O celular lembra a escolha. */
+let abertos = {};
+try { abertos = JSON.parse(localStorage.abertos || '{}'); } catch { /* sem armazenamento */ }
+const aberto = x => abertos[x.id] ?? (!x.id || x.id === eu.id);
+
 function vDia() {
   const c = s => p.lista.filter(t => s.includes(t.status)).length;
   const eus = p.equipe.filter(x => x.id === eu.id), outros = todos().filter(x => x.id !== eu.id);
@@ -327,13 +332,20 @@ function vDia() {
   const ordem = { nao: 0, sem: 1, falta: 2, folga: 2, feito: 3 };
   return cabDia(esc(p.config.fazenda)) + `<div class="nums"><div class="s"><b>${c(['feito'])}</b>feitas</div><div class="n"><b>${c(['nao'])}</b>não feitas</div><div><b>${c(['falta', 'sem', 'folga'])}</b>${data < p.hoje ? 'sem resposta' : 'faltam'}</div></div>` +
     (p.avisos.length ? `<section class="sec"><h2>Recados</h2><ul class="lista">${p.avisos.map(a => `<li><div class="item"><div class="img">${fig('fala')}</div><div><strong>${esc(a.pessoaNome)}</strong><small>${br(a.data)} às ${esc(a.hora)}</small></div>${a.visto === 'sim' ? '' : `<button class="bt" data-visto="${esc(a.id)}">Resolvido</button>`}</div><div class="anexos">${a.audio ? anexo(a.audio, 'audio') : ''}${a.foto ? anexo(a.foto, 'foto') : ''}</div></li>`).join('')}</ul></section>` : '') +
-    grupos.map(({ x, l }) => { const f = l.filter(t => t.status === 'feito').length, n = l.filter(t => t.status === 'nao').length;
-      return `<section class="sec"><div class="lin"><h2>${x.id === eu.id ? 'Minhas tarefas' : esc(x.nome)}</h2>${x.id && data >= p.hoje ? `<button class="bt" data-pes="${esc(x.id)}">${p.folgas.includes(x.id) ? 'De folga' : 'Folga ou trocar'}</button>` : ''}</div>${l.length ? `<div class="trilho"><i style="width:${f / l.length * 100}%"></i><i style="width:${n / l.length * 100}%"></i></div><small>${f} de ${l.length} feitas</small><ul class="lista">${[...l].sort((a, b) => ordem[a.status] - ordem[b.status]).map(linha).join('')}</ul>` : '<p style="padding:8px 0;color:var(--cinza)">Nenhuma tarefa neste dia.</p>'}</section>`; }).join('') +
+    grupos.map(({ x, l }) => {
+      const n = e => l.filter(t => e.includes(t.status)).length, f = n(['feito']), nao = n(['nao']), sem = n(['sem']), som = l.some(t => t.audios.length), ab = aberto(x);
+      return `<section class="sec" style="padding-top:12px"><div style="border:2px solid var(--linha);border-radius:18px;padding:4px 14px 12px"><button data-abre="${esc(x.id)}" aria-expanded="${ab}" style="width:100%;text-align:left;padding:10px 0 0;min-height:64px"><span style="display:flex;align-items:center;gap:12px">${x.figura ? `<span style="width:40px;height:40px;flex:none">${fig(x.figura)}</span>` : ''}<span style="flex:1"><b style="display:block;font-size:20px;line-height:1.2">${x.id === eu.id ? 'Minhas tarefas' : esc(x.nome)}</b><small>${l.length ? `${f} de ${l.length} feitas` : 'Nenhuma tarefa neste dia'}</small></span>${som ? `<span class="est" aria-label="Tem áudio">${ic('mic').replace('class="ic"', 'class="ic" style="width:20px;height:20px;display:block"')}</span>` : ''}${nao ? `<span class="est nao">${nao} não deu</span>` : ''}${sem ? `<span class="est sem">${sem} sem resposta</span>` : ''}${p.folgas.includes(x.id) ? '<span class="est">Folga</span>' : ''}<span data-seta style="flex:none;display:flex;transform:rotate(${ab ? -90 : 90}deg)">${ic('dir')}</span></span>${l.length ? `<span class="trilho"><i style="width:${f / l.length * 100}%"></i><i style="width:${nao / l.length * 100}%"></i></span>` : ''}</button>
+        <div data-dentro ${ab ? '' : 'hidden'}><ul class="lista">${[...l].sort((a, b) => ordem[a.status] - ordem[b.status]).map(linha).join('')}</ul>${x.id && data >= p.hoje ? `<button class="bt cheio" data-pes="${esc(x.id)}" style="margin-top:12px">${p.folgas.includes(x.id) ? 'Está de folga. Mudar' : 'Dar folga ou passar tarefas'}</button>` : ''}</div></div></section>`; }).join('') +
     (data >= p.hoje ? `<div class="sec"><button class="bt p cheio" id="nova">${ic('mais')} Nova tarefa para este dia</button></div>` : '');
 }
 function lDia() {
   ligaDia();
   const n = $('#nova'); if (n) n.onclick = () => formTarefa({ repete: 'uma', data });
+  $$('[data-abre]').forEach(b => b.onclick = () => {
+    const ab = b.getAttribute('aria-expanded') !== 'true';
+    abertos[b.dataset.abre] = ab; try { localStorage.abertos = JSON.stringify(abertos); } catch { /* sem armazenamento */ }
+    b.setAttribute('aria-expanded', ab); b.nextElementSibling.hidden = !ab; $('[data-seta]', b).style.transform = `rotate(${ab ? -90 : 90}deg)`;
+  });
   $$('[data-fiz]').forEach(b => b.onclick = () => {
     const t = p.lista.find(x => x.id === b.dataset.fiz);
     if (t.pedeNumero) return acoesTarefa(t);
