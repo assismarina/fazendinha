@@ -1,5 +1,5 @@
 /* Guarda as telas no celular para o aplicativo abrir sem internet. */
-const NOME = 'fazendinha-2', TELAS = ['./', 'index.html', 'app.js', 'figuras.js', 'manifest.json', 'icone-192.png'];
+const NOME = 'fazendinha-3', TELAS = ['./', 'index.html', 'app.js', 'figuras.js', 'manifest.json', 'icone-192.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(NOME).then(c => c.addAll(TELAS))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(n => n !== NOME).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

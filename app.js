@@ -9,7 +9,7 @@ const TRACOS = {
   mic: '<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/>', para: '<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/>',
   foto: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/>', mais: '<path d="M12 5v14M5 12h14"/>', menos: '<path d="M5 12h14"/>', desfaz: '<path d="M9 5L4 10l5 5"/><path d="M4 10h10a6 6 0 0 1 0 12h-3"/>',
   dia: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M8.5 15.5l2.5 2 4.5-4"/>', lista: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
-  gente: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>', envia: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>', toca: '<path d="M7 4l13 8-13 8z"/>'
+  gente: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>', envia: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>', toca: '<path d="M7 4l13 8-13 8z"/>', lixo: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'
 };
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${TRACOS[n]}</svg>`;
 const fig = n => `<svg class="fig" viewBox="0 0 32 32" aria-hidden="true">${FIGURAS[n] || FIGURAS.estrela}</svg>`;
@@ -72,17 +72,33 @@ const carregaFotos = (e = document) => $$('img[data-arq]:not([src])', e).forEach
 
 /* fila: o que o prestador marca fica guardado e vai para o servidor quando houver internet */
 let fila = [], enviando = false;
+let mandados = {}; // envio -> arquivos já guardados no servidor
 async function mandar(acao, dados) {
-  fila.push({ acao, dados: { ...dados, envio: novoEnvio() } });
+  const envio = novoEnvio();
+  fila.push({ acao, dados: { ...dados, envio } });
   try { await kv('fila', fila); } catch { dizer('O celular está sem espaço.'); }
   despacha();
+  return envio;
+}
+/* Apagar foto ou áudio: se ainda não saiu do celular, tira da fila; se já saiu, pede ao servidor */
+function apagaEnvio(envio, tipo) {
+  const i = fila.findIndex(f => f.dados.envio === envio);
+  if (i > 0 || (i === 0 && !enviando)) {
+    delete fila[i].dados[tipo];
+    if (fila[i].acao === 'avisar') fila.splice(i, 1);
+    kv('fila', fila).catch(() => {}); nuvem();
+  } else mandar('apagarAnexo', { alvo: envio, tipo });
 }
 async function despacha() {
   if (enviando) return;
   enviando = true; nuvem();
   try {
     while (fila.length) {
-      try { await servidor(fila[0].acao, fila[0].dados); }
+      const { acao, dados } = fila[0];
+      try {
+        if (acao === 'apagarAnexo') { const id = mandados[dados.alvo]?.[dados.tipo]; if (id) await servidor(acao, { id }); }
+        else { const r = await servidor(acao, dados); if (r && (r.foto || r.audio)) { mandados[dados.envio] = r; kv('mandados', mandados).catch(() => {}); } }
+      }
       catch (e) { if (e.rede) break; dizer('Não consegui mandar: ' + e.message); }
       fila.shift(); await kv('fila', fila).catch(() => {});
     }
@@ -232,6 +248,10 @@ function telaMotivo(t) {
   });
 }
 /* A resposta já está guardada aqui; foto e áudio são um extra. */
+function mostraAnexo(tipo, dado, envio) {
+  $('#anexo').innerHTML = (tipo === 'foto' ? `<img class="mini" src="${dado}" alt="Foto enviada">` : `<audio controls src="${dado}"></audio>`) + `<button class="botao larga claro" id="apagaA" style="min-height:64px;margin-top:10px;font-size:20px;color:#94180c">${ic('lixo')} Apagar ${tipo === 'foto' ? 'foto' : 'áudio'}</button>`;
+  $('#apagaA').onclick = async () => { cala(); $('#anexo').innerHTML = ''; apagaEnvio(await envio, tipo); fala('Apagado'); dizer(tipo === 'foto' ? 'Foto apagada' : 'Áudio apagado'); };
+}
 function telaPronto(t, status, foto, motivo) {
   const ok = status === 'feito', prox = dia.tarefas.find(x => x.status === 'falta');
   const extra = x => mandar('marcar', { data: dia.hoje, tarefa: t.id, status, hora: agora(), ...x });
@@ -239,15 +259,15 @@ function telaPronto(t, status, foto, motivo) {
     <div class="dois" style="position:static;margin:0"><button class="botao azul" id="foto">${ic('foto')} Foto</button><button class="botao azul" id="mic"></button></div>
     <div class="fim"><button class="botao larga verde" id="vai">${prox ? `${ic('vai')} Próxima tarefa` : `${ic('sim')} Terminar`}</button></div>`);
   fala(ok ? 'Muito bem!' : motivo + '. Se quiser, grave um áudio explicando.');
-  $('#foto').onclick = async () => { const f = await escolheFoto(true); if (!f) return; extra({ foto: f }); $('#anexo').innerHTML = `<img class="mini" src="${f}" alt="Foto enviada">`; dizer('Foto enviada'); };
-  botaoGravar($('#mic'), 'Áudio', d => { extra({ audio: d }); $('#anexo').innerHTML = `<audio controls src="${d}"></audio>`; dizer('Áudio enviado'); });
+  $('#foto').onclick = async () => { const f = await escolheFoto(true); if (!f) return; mostraAnexo('foto', f, extra({ foto: f })); dizer('Foto enviada'); };
+  botaoGravar($('#mic'), 'Áudio', d => { mostraAnexo('audio', d, extra({ audio: d })); dizer('Áudio enviado'); });
   $('#vai').onclick = () => prox ? telaTarefa(prox.id) : telaDia();
 }
 function telaRecado() {
   tela(`${barra()}<div class="grande">${fig('fala')}</div><h2>Falar com ${esc(dia.administradora)}</h2><p class="det">Algum problema? Bicho doente? Acabou a ração?</p><div id="anexo"></div><div class="dois"><button class="botao azul" id="foto">${ic('foto')} Foto</button><button class="botao azul" id="mic"></button></div>`);
   $('#ouve').onclick = () => fala(`Para falar com ${dia.administradora}, toque no microfone, fale, e toque de novo para parar.`); $('#ouve').click();
-  $('#foto').onclick = async () => { const f = await escolheFoto(true); if (f) { mandar('avisar', { foto: f }); $('#anexo').innerHTML = `<img class="mini" src="${f}" alt="Foto enviada">`; dizer('Foto enviada'); } };
-  botaoGravar($('#mic'), 'Áudio', d => { mandar('avisar', { audio: d }); $('#anexo').innerHTML = `<audio controls src="${d}"></audio>`; dizer('Recado enviado'); });
+  $('#foto').onclick = async () => { const f = await escolheFoto(true); if (f) { mostraAnexo('foto', f, mandar('avisar', { foto: f })); dizer('Foto enviada'); } };
+  botaoGravar($('#mic'), 'Áudio', d => { mostraAnexo('audio', d, mandar('avisar', { audio: d })); dizer('Recado enviado'); });
 }
 async function buscaDia() {
   const r = await servidor('abrir');
@@ -261,7 +281,9 @@ const hojeAqui = () => { const d = new Date(); return `${d.getFullYear()}-${dois
 let p, aba = 'dia', data, filtro = 'rotina', quem = '', pedido = 0;
 const EST = { feito: 'Feita', nao: 'Não feita', falta: 'Falta', sem: 'Sem resposta', folga: 'Folga' };
 const pessoa = id => p.equipe.find(x => x.id === id), prest = () => p.equipe.filter(x => x.papel !== 'adm');
-const opPessoas = (sel, vazio) => (vazio ? `<option value="">${vazio}</option>` : '') + prest().map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(x.nome)}</option>`).join('');
+/* prestadores primeiro, depois as administradoras */
+const todos = () => [...prest(), ...p.equipe.filter(x => x.papel === 'adm')], rotulo = x => x.nome + (x.id === eu.id ? ' (eu)' : x.papel === 'adm' ? ' (administradora)' : '');
+const opPessoas = (sel, vazio) => (vazio ? `<option value="">${vazio}</option>` : '') + todos().map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(rotulo(x))}</option>`).join('');
 const quando = t => t.repete === 'semana' ? (t.dias === '1,2,3,4,5,6' ? 'Segunda a sábado' : t.dias === '0,1,2,3,4,5,6' ? 'Todo dia' : t.dias.split(',').map(d => CURTO[d]).join(', ')) :
   t.repete === 'cada' ? `A cada ${t.cada} dias` : t.repete === 'mes' ? `Dia ${t.diaMes}` + (t.meses ? ' de ' + t.meses.split(',').map(m => MESES[m - 1]).join(' e ') : ' de cada mês') : t.repete === 'uma' ? `Só em ${br(t.data)}` : 'Guardada, sem dia marcado';
 
@@ -284,6 +306,11 @@ function desenha() {
   $$('[data-aba]').forEach(b => b.onclick = () => { aba = b.dataset.aba; desenha(); scrollTo(0, 0); });
   ({ dia: lDia, tarefas: lTarefas, equipe: lEquipe, resumo: lResumo })[aba]();
   $$('[data-som]').forEach(b => b.onclick = () => seguro(() => toca(b.dataset.som)));
+  $$('[data-del]').forEach(b => b.onclick = () => {
+    const f = b.dataset.tipo === 'foto';
+    abreCaixa(`<h2>Apagar ${f ? 'esta foto' : 'este áudio'}?</h2><p>A resposta da tarefa continua marcada.</p><div class="acoes"><button class="bt perigo cheio" id="sm">${ic('lixo')} Apagar</button><button class="bt cheio" data-fecha>Cancelar</button></div>`);
+    $('#sm').onclick = () => faz('apagarAnexo', { id: b.dataset.del }, f ? 'Foto apagada' : 'Áudio apagado');
+  });
   $$('[data-ver]').forEach(b => b.onclick = () => abreCaixa(`<h2>Foto</h2><img data-arq="${esc(b.dataset.ver)}" alt="Foto enviada" style="width:100%;border-radius:14px;margin-top:10px"><div class="acoes"><button class="bt cheio" data-fecha>Fechar</button></div>`));
   carregaFotos();
 }
@@ -292,25 +319,32 @@ const ligaDia = () => { $('#ant').onclick = () => seguro(() => painel(soma(data,
 
 function vDia() {
   const c = s => p.lista.filter(t => s.includes(t.status)).length;
-  const grupos = [...prest(), { id: '', nome: 'Sem pessoa definida' }].map(x => ({ x, l: p.lista.filter(t => x.id ? t.pessoa === x.id : !pessoa(t.pessoa) || pessoa(t.pessoa).papel === 'adm') })).filter(g => g.l.length || g.x.id);
-  const linha = t => `<li><button class="item" data-t="${esc(t.id)}">${img(t)}<div><strong>${esc(t.nome)}</strong><small>${[t.motivo && (t.status === 'nao' ? 'Motivo: ' : '') + t.motivo, t.numero !== '' && t.numero + ' ' + t.unidade, t.hora && 'às ' + t.hora].filter(Boolean).map(esc).join(' · ') || (t.turno === 'manha' ? 'De manhã' : 'Durante o dia')}</small></div><span class="est ${t.status}">${EST[t.status]}</span></button>
-    ${t.fotos.length || t.audios.length ? `<div class="anexos">${t.audios.map(a => `<button class="bt" data-som="${esc(a)}">${ic('toca')} Ouvir</button>`).join('')}${t.fotos.map(a => `<button class="bt" data-ver="${esc(a)}">${ic('foto')} Ver foto</button>`).join('')}</div>` : ''}</li>`;
+  const eus = p.equipe.filter(x => x.id === eu.id), outros = todos().filter(x => x.id !== eu.id);
+  const grupos = [...eus, ...outros, { id: '', nome: 'Sem pessoa definida' }].map(x => ({ x, l: p.lista.filter(t => x.id ? t.pessoa === x.id : !pessoa(t.pessoa)) })).filter(g => g.l.length || (g.x.id && g.x.papel !== 'adm'));
+  const anexo = (id, tipo) => `<button class="bt" data-${tipo === 'foto' ? 'ver' : 'som'}="${esc(id)}">${tipo === 'foto' ? ic('foto') + ' Ver foto' : ic('toca') + ' Ouvir'}</button><button class="bt perigo" data-del="${esc(id)}" data-tipo="${tipo}" aria-label="Apagar ${tipo === 'foto' ? 'foto' : 'áudio'}">${ic('lixo')}</button>`;
+  const linha = t => `<li><div class="lin" style="flex-wrap:nowrap"><button class="item" data-t="${esc(t.id)}">${img(t)}<div><strong>${esc(t.nome)}</strong><small>${[t.motivo && (t.status === 'nao' ? 'Motivo: ' : '') + t.motivo, t.numero !== '' && t.numero + ' ' + t.unidade, t.hora && 'às ' + t.hora].filter(Boolean).map(esc).join(' · ') || (t.turno === 'manha' ? 'De manhã' : 'Durante o dia')}</small></div>${t.pessoa === eu.id && t.status === 'falta' && data <= p.hoje ? '' : `<span class="est ${t.status}">${EST[t.status]}</span>`}</button>${t.pessoa === eu.id && t.status === 'falta' && data <= p.hoje ? `<button class="bt p" data-fiz="${esc(t.id)}">${ic('sim')} Feito</button>` : ''}</div>
+    ${t.fotos.length || t.audios.length ? `<div class="anexos">${t.audios.map(a => anexo(a, 'audio')).join('')}${t.fotos.map(a => anexo(a, 'foto')).join('')}</div>` : ''}</li>`;
   const ordem = { nao: 0, sem: 1, falta: 2, folga: 2, feito: 3 };
   return cabDia(esc(p.config.fazenda)) + `<div class="nums"><div class="s"><b>${c(['feito'])}</b>feitas</div><div class="n"><b>${c(['nao'])}</b>não feitas</div><div><b>${c(['falta', 'sem', 'folga'])}</b>${data < p.hoje ? 'sem resposta' : 'faltam'}</div></div>` +
-    (p.avisos.length ? `<section class="sec"><h2>Recados</h2><ul class="lista">${p.avisos.map(a => `<li><div class="item"><div class="img">${fig('fala')}</div><div><strong>${esc(a.pessoaNome)}</strong><small>${br(a.data)} às ${esc(a.hora)}</small></div>${a.visto === 'sim' ? '' : `<button class="bt" data-visto="${esc(a.id)}">Resolvido</button>`}</div><div class="anexos">${a.audio ? `<button class="bt" data-som="${esc(a.audio)}">${ic('toca')} Ouvir</button>` : ''}${a.foto ? `<button class="bt" data-ver="${esc(a.foto)}">${ic('foto')} Ver foto</button>` : ''}</div></li>`).join('')}</ul></section>` : '') +
+    (p.avisos.length ? `<section class="sec"><h2>Recados</h2><ul class="lista">${p.avisos.map(a => `<li><div class="item"><div class="img">${fig('fala')}</div><div><strong>${esc(a.pessoaNome)}</strong><small>${br(a.data)} às ${esc(a.hora)}</small></div>${a.visto === 'sim' ? '' : `<button class="bt" data-visto="${esc(a.id)}">Resolvido</button>`}</div><div class="anexos">${a.audio ? anexo(a.audio, 'audio') : ''}${a.foto ? anexo(a.foto, 'foto') : ''}</div></li>`).join('')}</ul></section>` : '') +
     grupos.map(({ x, l }) => { const f = l.filter(t => t.status === 'feito').length, n = l.filter(t => t.status === 'nao').length;
-      return `<section class="sec"><div class="lin"><h2>${esc(x.nome)}</h2>${x.id && data >= p.hoje ? `<button class="bt" data-pes="${esc(x.id)}">${p.folgas.includes(x.id) ? 'De folga' : 'Folga ou trocar'}</button>` : ''}</div>${l.length ? `<div class="trilho"><i style="width:${f / l.length * 100}%"></i><i style="width:${n / l.length * 100}%"></i></div><small>${f} de ${l.length} feitas</small><ul class="lista">${[...l].sort((a, b) => ordem[a.status] - ordem[b.status]).map(linha).join('')}</ul>` : '<p style="padding:8px 0;color:var(--cinza)">Nenhuma tarefa neste dia.</p>'}</section>`; }).join('') +
+      return `<section class="sec"><div class="lin"><h2>${x.id === eu.id ? 'Minhas tarefas' : esc(x.nome)}</h2>${x.id && data >= p.hoje ? `<button class="bt" data-pes="${esc(x.id)}">${p.folgas.includes(x.id) ? 'De folga' : 'Folga ou trocar'}</button>` : ''}</div>${l.length ? `<div class="trilho"><i style="width:${f / l.length * 100}%"></i><i style="width:${n / l.length * 100}%"></i></div><small>${f} de ${l.length} feitas</small><ul class="lista">${[...l].sort((a, b) => ordem[a.status] - ordem[b.status]).map(linha).join('')}</ul>` : '<p style="padding:8px 0;color:var(--cinza)">Nenhuma tarefa neste dia.</p>'}</section>`; }).join('') +
     (data >= p.hoje ? `<div class="sec"><button class="bt p cheio" id="nova">${ic('mais')} Nova tarefa para este dia</button></div>` : '');
 }
 function lDia() {
   ligaDia();
   const n = $('#nova'); if (n) n.onclick = () => formTarefa({ repete: 'uma', data });
+  $$('[data-fiz]').forEach(b => b.onclick = () => {
+    const t = p.lista.find(x => x.id === b.dataset.fiz);
+    if (t.pedeNumero) return acoesTarefa(t);
+    b.disabled = true; faz('marcar', { data, tarefa: t.id, status: 'feito', pessoa: t.pessoa }, 'Marcada como feita').then(ok => { if (!ok) b.disabled = false; });
+  });
   $$('[data-visto]').forEach(b => b.onclick = () => faz('avisoVisto', { id: b.dataset.visto }));
   $$('.item[data-t]').forEach(b => b.onclick = () => acoesTarefa(p.lista.find(t => t.id === b.dataset.t)));
   $$('[data-pes]').forEach(b => b.onclick = () => {
     const x = pessoa(b.dataset.pes), f = p.folgas.includes(x.id);
     abreCaixa(`<h2>${esc(x.nome)}, ${br(data)}</h2><div class="acoes"><button class="bt cheio" id="fol">${f ? 'Tirar a folga' : 'Dar folga neste dia'}</button></div>
-      <label class="campo"><span>Passar as tarefas que faltam para</span><select id="para">${prest().filter(o => o.id !== x.id).map(o => `<option value="${esc(o.id)}">${esc(o.nome)}</option>`).join('')}</select></label>
+      <label class="campo"><span>Passar as tarefas que faltam para</span><select id="para">${todos().filter(o => o.id !== x.id).map(o => `<option value="${esc(o.id)}">${esc(rotulo(o))}</option>`).join('')}</select></label>
       <div class="acoes"><button class="bt p cheio" id="passa">Passar todas</button><button class="bt cheio" data-fecha>Fechar</button></div>`);
     $('#fol').onclick = () => faz('folga', { data, pessoa: x.id, sim: !f }, f ? 'Folga retirada' : 'Folga marcada');
     $('#passa').onclick = () => $('#para').value ? faz('passarTudo', { data, de: x.id, para: $('#para').value }, 'Tarefas passadas') : dizer('Cadastre outra pessoa na Equipe.');
@@ -321,13 +355,17 @@ function acoesTarefa(t) {
   const amanha = soma(p.hoje, 1), sug = utc(amanha).getUTCDay() === 0 ? soma(amanha, 1) : amanha;
   abreCaixa(`<h2>${esc(t.nome)}</h2><p>${esc(t.detalhe)}</p>` +
     (aberta && data >= p.hoje ? `<label class="campo"><span>Quem faz neste dia</span><select id="para">${opPessoas(t.pessoa, 'Sem pessoa definida')}</select></label><div class="acoes"><button class="bt p cheio" id="passa">Trocar só neste dia</button><button class="bt cheio" id="tira">Tirar só deste dia</button></div>` : '') +
-    (data <= p.hoje && t.status !== 'feito' && t.pessoa ? `<div class="acoes"><button class="bt cheio" id="marca">${ic('sim')} Marcar como feita</button></div>` : '') +
+    (data <= p.hoje && t.status !== 'feito' && t.pessoa ? `${t.pedeNumero ? `<label class="campo"><span>Quantidade (${esc(t.unidade)})</span><input type="number" id="qt" min="0" inputmode="numeric"></label>` : ''}<div class="acoes"><button class="bt cheio" id="marca">${ic('sim')} Marcar como feita</button></div>` : '') +
+    (data <= p.hoje && aberta && t.pessoa ? `<label class="campo"><span>Não deu para fazer? Motivo</span><select id="mot">${MOTIVOS.map(m => `<option>${m[1]}</option>`).join('')}</select></label><div class="acoes"><button class="bt cheio" id="naod">${ic('nao')} Marcar como não feita</button></div>` : '') +
+    (data === p.hoje && ['feito', 'nao'].includes(t.status) ? `<div class="acoes"><button class="bt cheio" id="desm">${ic('desfaz')} Desmarcar</button></div>` : '') +
     (x ? `<label class="campo"><span>Fazer também em outro dia</span><input type="date" id="outro" value="${sug}" min="${p.hoje}"></label><div class="acoes"><button class="bt cheio" id="ag">Marcar nesse dia</button><button class="bt cheio" id="ed">Mudar a tarefa</button></div>` : '') +
     `<div class="acoes"><button class="bt cheio" data-fecha>Fechar</button></div>`);
   const l = (id, f) => { const e = $('#' + id); if (e) e.onclick = f; };
   l('passa', () => faz('ajustar', { data, tipo: 'passar', tarefa: t.id, pessoa: $('#para').value }, 'Pessoa trocada neste dia'));
   l('tira', () => faz('ajustar', { data, tipo: 'tirar', tarefa: t.id }, 'Tarefa tirada deste dia'));
-  l('marca', () => faz('marcar', { data, tarefa: t.id, status: 'feito', pessoa: t.pessoa }, 'Marcada como feita'));
+  l('marca', () => faz('marcar', { data, tarefa: t.id, status: 'feito', pessoa: t.pessoa, numero: $('#qt')?.value }, 'Marcada como feita'));
+  l('naod', () => faz('marcar', { data, tarefa: t.id, status: 'nao', pessoa: t.pessoa, motivo: $('#mot').value }, 'Marcada como não feita'));
+  l('desm', () => faz('desfazer', { data, tarefa: t.id }, 'Desmarcada'));
   l('ag', () => faz('agendar', { tarefa: t.id, data: $('#outro').value, pessoa: t.pessoa }, 'Marcada para ' + br($('#outro').value || p.hoje)));
   l('ed', () => { caixa.close(); formTarefa(x); });
 }
@@ -369,8 +407,8 @@ function formTarefa(o) {
     <fieldset><legend>Horário</legend><div class="chips">${ck('turno', 'manha', 'De manhã', t.turno === 'manha', 'radio')}${ck('turno', 'dia', 'Durante o dia', t.turno !== 'manha', 'radio')}</div></fieldset>
     <fieldset><legend>Figura</legend><div class="figs">${Object.keys(FIGURAS).map(k => `<button type="button" data-fig="${k}" aria-label="${k}" aria-pressed="${k === figura}">${fig(k)}</button>`).join('')}</div></fieldset>
     <label class="campo"><span>Número em cima da figura</span><small>Para não confundir lugares parecidos, como canil 1, 2 e 3.</small><input id="selo" maxlength="2" value="${esc(t.selo)}" autocomplete="off"></label>
-    <div class="campo"><span>Foto do lugar ou do bicho</span><small>A foto de verdade ajuda mais que a figura para quem não lê.</small><div id="pf"></div><div class="chips"><button type="button" class="bt" id="bf">${ic('foto')} Escolher foto</button><button type="button" class="bt" id="xf">Tirar a foto</button></div></div>
-    <div class="campo"><span>Explicação com a sua voz</span><small>Se gravar, o celular toca a sua voz em vez da voz automática.</small><div id="pa"></div><div class="chips"><button type="button" class="bt" id="ba"></button><button type="button" class="bt" id="xa">Tirar a gravação</button></div></div>
+    <div class="campo"><span>Foto do lugar ou do bicho</span><small>A foto de verdade ajuda mais que a figura para quem não lê.</small><div id="pf"></div><div class="chips"><button type="button" class="bt" id="bf">${ic('foto')} Escolher foto</button><button type="button" class="bt perigo" id="xf">${ic('lixo')} Apagar foto</button></div></div>
+    <div class="campo"><span>Explicação com a sua voz</span><small>Se gravar, o celular toca a sua voz em vez da voz automática.</small><div id="pa"></div><div class="chips"><button type="button" class="bt" id="ba"></button><button type="button" class="bt perigo" id="xa">${ic('lixo')} Apagar áudio</button></div></div>
     <label class="campo"><span>Passo a passo</span><small>Opcional. Um passo em cada linha.</small><textarea id="passos" maxlength="3000">${esc(t.passos)}</textarea></label>
     <fieldset><legend>Na hora de marcar feito, pedir</legend><div class="chips">${ck('pf', '1', 'Foto', t.pedeFoto)}${ck('pn', '1', 'Quantidade', t.pedeNumero)}</div></fieldset>
     <label class="campo" id="cu"><span>Quantidade de quê</span><input id="unidade" maxlength="30" value="${esc(t.unidade)}" placeholder="Ex.: ovos" autocomplete="off"></label>
@@ -389,9 +427,9 @@ function formTarefa(o) {
   };
   mostra();
   $('#bf').onclick = async () => { const f = await escolheFoto(false); if (f) { novaFoto = f; mostra(); } };
-  $('#xf').onclick = () => { novaFoto = null; tirarFoto = true; mostra(); };
+  $('#xf').onclick = () => { novaFoto = null; tirarFoto = true; mostra(); dizer(t.foto ? 'Foto apagada. Toque em Salvar para confirmar.' : 'Foto apagada'); };
   botaoGravar($('#ba'), 'Gravar', d => { novoAudio = d; mostra(); });
-  $('#xa').onclick = () => { novoAudio = null; tirarAudio = true; mostra(); };
+  $('#xa').onclick = () => { cala(); novoAudio = null; tirarAudio = true; mostra(); dizer(t.audio ? 'Áudio apagado. Toque em Salvar para confirmar.' : 'Áudio apagado'); };
   $('#sai').onclick = desenha;
   if (t.id) $('#apaga').onclick = () => { abreCaixa(`<h2>Apagar “${esc(t.nome)}”?</h2><p>Ela deixa de aparecer. O que já foi feito continua no histórico.</p><div class="acoes"><button class="bt perigo cheio" id="sm">Apagar</button><button class="bt cheio" data-fecha>Cancelar</button></div>`); $('#sm').onclick = () => faz('apagarTarefa', { id: t.id }, 'Tarefa apagada'); };
   $('#f').onsubmit = async e => {
@@ -406,7 +444,7 @@ function formTarefa(o) {
 const linkDe = x => p.config.servidor && p.config.pagina ? `${p.config.pagina}?s=${p.config.servidor}&p=${x.chave}` : '';
 function vEquipe() {
   return `<header class="cab"><h1>Equipe</h1></header><div class="sec"><p style="color:var(--cinza)">Cada pessoa tem um link só dela. É só abrir no celular, sem senha.</p><ul class="lista" style="margin-top:8px">${p.equipe.map(x => { const l = linkDe(x);
-    return `<li><button class="item" data-p="${esc(x.id)}"><div class="img" style="flex:none">${fig(x.figura)}</div><div><strong>${esc(x.nome)}</strong><small>${x.papel === 'adm' ? 'Administradora' : 'Recebe tarefas'}</small></div>${ic('dir')}</button>${l ? `<div class="anexos"><a class="bt zap" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Oi, ' + x.nome + '! Este é o seu link do aplicativo da Fazendinha: ' + l)}">Mandar link no WhatsApp</a><button class="bt" data-copia="${esc(l)}">Copiar</button></div>` : ''}</li>`; }).join('')}</ul><button class="bt p cheio" id="nova" style="margin-top:18px">${ic('mais')} Nova pessoa</button></div>`;
+    return `<li><button class="item" data-p="${esc(x.id)}"><div class="img" style="flex:none">${fig(x.figura)}</div><div><strong>${esc(x.nome)}</strong><small>${x.papel === 'adm' ? 'Administradora, também pode ter tarefas' : 'Recebe tarefas'}</small></div>${ic('dir')}</button>${l ? `<div class="anexos"><a class="bt zap" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Oi, ' + x.nome + '! Este é o seu link do aplicativo da Fazendinha: ' + l)}">Mandar link no WhatsApp</a><button class="bt" data-copia="${esc(l)}">Copiar</button></div>` : ''}</li>`; }).join('')}</ul><button class="bt p cheio" id="nova" style="margin-top:18px">${ic('mais')} Nova pessoa</button></div>`;
 }
 function lEquipe() {
   $$('[data-copia]').forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.copia).then(() => dizer('Link copiado'), () => dizer('Não consegui copiar.')));
@@ -449,6 +487,7 @@ caixa.onclick = e => { if (e.target === caixa) caixa.close(); };
 async function iniciar() {
   if (!window.DEMO && !(acesso.s && acesso.p)) { app.innerHTML = `<div class="vazio"><div class="img">${fig('telefone')}</div>Abra pelo link que você recebeu no WhatsApp.</div>`; return; }
   fila = (await kv('fila').catch(() => null)) || [];
+  mandados = (await kv('mandados').catch(() => null)) || {};
   const velho = await kv('dia').catch(() => null);
   if (velho && velho.hoje === hojeAqui() && velho.chave === acesso.p && !window.DEMO) { dia = velho; eu = dia.eu; telaDia(); }
   try {
