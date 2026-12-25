@@ -147,6 +147,7 @@ fieldset{border:0;padding:0;margin:18px 0 0;display:grid;gap:8px}
 .figs button{padding:7px;border-radius:10px;aspect-ratio:1}
 .figs button[aria-pressed=true]{background:var(--sol)}
 dialog{border:0;border-radius:22px 22px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));width:min(100%,640px);max-width:none;margin:auto auto 0;color:inherit;max-height:88dvh;overflow:auto}
+dialog:focus{outline:0}
 dialog::backdrop{background:#0b1f1499}
 dialog h2{font-size:22px;line-height:1.2;margin-bottom:4px}
 .acoes{display:grid;gap:10px;margin-top:16px}
@@ -173,8 +174,11 @@ dialog h2{font-size:22px;line-height:1.2;margin-bottom:4px}
 .sem .o{flex:1;font-size:15.5px;line-height:1.35}.sem .o>*{display:block}
 .ph{display:block;font-size:15px;margin-top:6px}.ph .trilho{height:7px}
 .alerta{background:var(--naoc);color:#7a150b;border-radius:12px;padding:12px 14px;margin-top:10px;font-size:16px}.alerta .bt{margin-top:8px;background:#fff}
-.hd{display:grid;grid-template-columns:42px minmax(0,1fr);gap:6px 8px;align-items:center;border-top:1px solid var(--linha);padding-top:8px}
-.hd b{grid-row:span 2}.hd span{display:flex;align-items:center;gap:8px}.hd i{flex:none;font-style:normal;color:var(--cinza)}.hd input[type=time]{flex:1 1 0;font-size:16px;min-height:44px;padding:4px 8px;-webkit-appearance:none;appearance:none}
+.hd{border-top:1px solid var(--linha);padding:4px 0 8px}.hd>div{display:grid;gap:4px;padding-left:36px}
+.liga{display:flex;align-items:center;gap:12px;min-height:44px;font-size:16px}.liga input{width:24px;height:24px;margin:0;accent-color:var(--mato);flex:none}
+.cab h1{display:flex;justify-content:space-between;align-items:center;gap:10px}.atual{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;margin:-8px -6px -8px 0;border-radius:12px;background:var(--mato2);color:#fff;flex:none}.atual small{font-size:14px;font-weight:400}.atual .ic{width:20px;height:20px}.atual:disabled{opacity:.5}
+.rodape{text-align:center;color:var(--cinza);font-size:14px;padding:28px 16px 20px}
+.feriado{background:#e6dcf5;color:#3b2466;padding:12px 16px}.n4{background:#cdb8ee}.fer{outline:3px solid #6b45a8;outline-offset:-3px}.hd span{display:flex;align-items:center;gap:8px}.hd i{flex:none;font-style:normal;color:var(--cinza)}.hd input[type=time]{flex:1 1 0;font-size:16px;min-height:44px;padding:4px 8px;-webkit-appearance:none;appearance:none}
 .continua .marca{background:var(--azul)}.cartao.continua{background:#dcebf8;border-color:var(--azul)}.pontos i.continua{background:#8cc4f2}.est.continua{background:#dcebf8;color:#0d4a80}
 .ideia{border:2px solid var(--sol);border-radius:16px;padding:14px;margin-top:12px;display:grid;gap:12px}
 </style>
